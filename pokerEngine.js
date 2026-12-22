@@ -1,16 +1,15 @@
 
 /* =====================================================
-   ROYAL FLUSH
-   TEXAS HOLD'EM — POKER ENGINE
-   6 jogadores | 1 humano + 5 IA
-   Vanilla JavaScript ES Modules
+   ROYAL FLUSH — TEXAS HOLD'EM
+   ENGINE 2D | 6 PLAYERS
+   Vanilla JavaScript — GitHub Pages
 ===================================================== */
 
 export const SUITS = ["♠", "♥", "♦", "♣"];
 
 export const RANKS = [
-  "2", "3", "4", "5", "6", "7",
-  "8", "9", "10", "J", "Q", "K", "A"
+  "2", "3", "4", "5", "6", "7", "8",
+  "9", "10", "J", "Q", "K", "A"
 ];
 
 export const HAND_NAMES = [
@@ -29,8 +28,6 @@ export const HAND_NAMES = [
 export const SMALL_BLIND = 50;
 export const BIG_BLIND = 100;
 export const STARTING_STACK = 5000;
-export const PLAYER_COUNT = 6;
-export const HUMAN_INDEX = 5;
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -65,6 +62,10 @@ export function shuffleDeck(deck) {
   return result;
 }
 
+/* =====================================================
+   AVALIAÇÃO DE CARTAS
+===================================================== */
+
 function getValue(card) {
   if (typeof card.value === "number") return card.value;
 
@@ -77,8 +78,14 @@ function getValue(card) {
   return values[card.rank] || 0;
 }
 
+function sortDescending(values) {
+  return [...values].sort((a, b) => b - a);
+}
+
 function compareArrays(a, b) {
-  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+  const length = Math.max(a.length, b.length);
+
+  for (let i = 0; i < length; i++) {
     const av = a[i] || 0;
     const bv = b[i] || 0;
 
@@ -88,10 +95,6 @@ function compareArrays(a, b) {
 
   return 0;
 }
-
-/* =====================================================
-   AVALIAÇÃO DE MÃOS
-===================================================== */
 
 function findStraight(values) {
   const unique = [...new Set(values)].sort((a, b) => b - a);
@@ -113,7 +116,7 @@ function findStraight(values) {
 }
 
 function evaluateFive(cards) {
-  const values = cards.map(getValue).sort((a, b) => b - a);
+  const values = sortDescending(cards.map(getValue));
   const suits = cards.map(card => card.suit);
 
   const flush = suits.every(suit => suit === suits[0]);
@@ -138,7 +141,11 @@ function evaluateFive(cards) {
   }
 
   if (flush && straightHigh) {
-    return { rank: 8, name: HAND_NAMES[8], tiebreak: [straightHigh] };
+    return {
+      rank: 8,
+      name: HAND_NAMES[8],
+      tiebreak: [straightHigh]
+    };
   }
 
   if (counts[0] === 4) {
@@ -154,7 +161,11 @@ function evaluateFive(cards) {
   }
 
   if (straightHigh) {
-    return { rank: 4, name: HAND_NAMES[4], tiebreak: [straightHigh] };
+    return {
+      rank: 4,
+      name: HAND_NAMES[4],
+      tiebreak: [straightHigh]
+    };
   }
 
   if (counts[0] === 3) {
@@ -186,14 +197,14 @@ export function evaluateHand(cards) {
       for (let c = b + 1; c < cards.length - 2; c++) {
         for (let d = c + 1; d < cards.length - 1; d++) {
           for (let e = d + 1; e < cards.length; e++) {
-            const selected = [
+            const combination = [
               cards[a], cards[b], cards[c], cards[d], cards[e]
             ];
 
-            const result = evaluateFive(selected);
+            const result = evaluateFive(combination);
 
             if (!best || compareHandResults(result, best) > 0) {
-              best = { ...result, cards: selected };
+              best = { ...result, cards: combination };
             }
           }
         }
@@ -205,12 +216,14 @@ export function evaluateHand(cards) {
 }
 
 export function compareHandResults(a, b) {
-  if (a.rank !== b.rank) return a.rank > b.rank ? 1 : -1;
+  if (a.rank > b.rank) return 1;
+  if (a.rank < b.rank) return -1;
+
   return compareArrays(a.tiebreak, b.tiebreak);
 }
 
 /* =====================================================
-   FORÇA DA MÃO — IA
+   INTELIGÊNCIA ARTIFICIAL — FORÇA DA MÃO
 ===================================================== */
 
 export function evaluatePreflop(cards) {
@@ -222,6 +235,7 @@ export function evaluatePreflop(cards) {
 
   const high = Math.max(v1, v2);
   const low = Math.min(v1, v2);
+
   const pair = v1 === v2;
   const suited = a.suit === b.suit;
   const gap = high - low;
@@ -240,12 +254,13 @@ export function evaluatePreflop(cards) {
 }
 
 export function estimateStrength(holeCards, communityCards) {
+  const allCards = [...holeCards, ...communityCards];
+
   if (communityCards.length < 3) {
     return evaluatePreflop(holeCards);
   }
 
-  const result = evaluateHand([...holeCards, ...communityCards]);
-
+  const result = evaluateHand(allCards);
   if (!result) return evaluatePreflop(holeCards);
 
   const scores = [
@@ -256,19 +271,46 @@ export function estimateStrength(holeCards, communityCards) {
   let strength = scores[result.rank];
   strength += (result.tiebreak[0] || 0) / 200;
 
+  if (communityCards.length < 5) {
+    const suitCounts = {};
+
+    allCards.forEach(card => {
+      suitCounts[card.suit] = (suitCounts[card.suit] || 0) + 1;
+    });
+
+    if (Object.values(suitCounts).some(count => count === 4)) {
+      strength += 0.07;
+    }
+
+    const unique = [...new Set(allCards.map(getValue))];
+
+    for (let start = 1; start <= 10; start++) {
+      const needed = [];
+
+      for (let n = start; n < start + 5; n++) {
+        const value = n === 1 ? 14 : n;
+        if (!unique.includes(value)) needed.push(value);
+      }
+
+      if (needed.length <= 2 && needed.length > 0) {
+        strength += 0.025;
+      }
+    }
+  }
+
   return Math.min(1, strength);
 }
 
 /* =====================================================
-   JOGADORES
+   JOGADOR
 ===================================================== */
 
-function createPlayer(id, name, isHuman = false) {
+function createPlayer(id, name, isHuman = false, stack = STARTING_STACK) {
   return {
     id,
     name,
     isHuman,
-    stack: STARTING_STACK,
+    stack,
     cards: [],
     folded: false,
     allIn: false,
@@ -288,27 +330,27 @@ export class PokerEngine {
   constructor(options = {}) {
     this.options = options;
 
-    const names = options.botNames || [
-      "Alex Morgan",
-      "Daniel Carter",
-      "Sofia Bennett",
-      "Lucas Ferreira",
-      "Isabella Costa"
-    ];
-
-    this.humanIndex = HUMAN_INDEX;
-
-    this.players = [
-      ...names.slice(0, 5).map((name, index) =>
-        createPlayer(index, name)
-      ),
-      createPlayer(HUMAN_INDEX, options.humanName || "Você", true)
-    ];
-
+    this.startingStack = options.startingStack || STARTING_STACK;
     this.smallBlind = options.smallBlind || SMALL_BLIND;
     this.bigBlind = options.bigBlind || BIG_BLIND;
 
-    this.dealerIndex = 0;
+    this.botNames = options.botNames || [
+      "Alex Morgan",
+      "Daniel Carter",
+      "Sofia Bennett",
+      "Lucas Bennett",
+      "Olivia Parker"
+    ];
+
+    this.humanPlayerIndex = 5;
+
+    this.players = [
+      ...this.botNames.slice(0, 5).map((name, index) =>
+        createPlayer(index, name, false, this.startingStack)
+      ),
+      createPlayer(5, options.humanName || "Você", true, this.startingStack)
+    ];
+
     this.deck = [];
     this.communityCards = [];
 
@@ -317,7 +359,9 @@ export class PokerEngine {
 
     this.street = "waiting";
     this.phase = "waiting";
+
     this.currentPlayer = -1;
+    this.dealerIndex = 0;
 
     this.minRaise = this.bigBlind;
     this.lastRaiseSize = this.bigBlind;
@@ -371,47 +415,42 @@ export class PokerEngine {
       communityCards: [...this.communityCards],
       pot: this.pot,
       currentBet: this.currentBet,
+
       street: this.street,
       phase: this.phase,
+
       currentPlayer: this.currentPlayer,
+      humanPlayerIndex: this.humanPlayerIndex,
       dealerIndex: this.dealerIndex,
-      humanIndex: this.humanIndex,
+
       smallBlind: this.smallBlind,
       bigBlind: this.bigBlind,
       minRaise: this.minRaise,
+
       winners: [...this.winners],
       roundNumber: this.roundNumber,
       handActive: this.handActive,
+
       canAct:
-        this.currentPlayer === this.humanIndex &&
+        this.currentPlayer === this.humanPlayerIndex &&
         this.handActive &&
         !this.busy
     };
   }
 
   getHumanPlayer() {
-    return this.players[this.humanIndex];
+    return this.players[this.humanPlayerIndex];
   }
 
   getCurrentPlayer() {
     return this.players[this.currentPlayer] || null;
   }
 
-  getActivePlayers() {
-    return this.players.filter(player => !player.folded);
-  }
-
-  getPlayersAbleToAct() {
-    return this.players.filter(player =>
-      !player.folded &&
-      !player.allIn &&
-      player.stack > 0
-    );
-  }
-
   nextActiveIndex(from, requireAction = false) {
-    for (let step = 1; step <= this.players.length; step++) {
-      const index = (from + step) % this.players.length;
+    const total = this.players.length;
+
+    for (let step = 1; step <= total; step++) {
+      const index = (from + step) % total;
       const player = this.players[index];
 
       if (
@@ -431,24 +470,20 @@ export class PokerEngine {
     return -1;
   }
 
-  _nextSolventPlayer(from) {
-    for (let step = 1; step <= this.players.length; step++) {
-      const index = (from + step) % this.players.length;
-
-      if (this.players[index].stack > 0) return index;
-    }
-
-    return from;
+  getActivePlayers() {
+    return this.players.filter(player => !player.folded);
   }
 
-  /* INICIAR MÃO */
+  getPlayersAbleToAct() {
+    return this.players.filter(player =>
+      !player.folded && !player.allIn && player.stack > 0
+    );
+  }
+
+  /* NOVA MÃO */
 
   async startHand() {
-    if (this.busy || this.handActive) return false;
-
-    if (this.players.filter(p => p.stack > 0).length < 2) {
-      this.phase = "finished";
-      this.emitUpdate();
+    if (this.busy || this.players.filter(p => p.stack > 0).length < 2) {
       return false;
     }
 
@@ -484,7 +519,7 @@ export class PokerEngine {
 
     this.dealerIndex = this._nextSolventPlayer(this.dealerIndex);
 
-    // Distribuição de duas cartas para até seis jogadores.
+    // Distribuição de duas cartas para os seis lugares.
     for (let round = 0; round < 2; round++) {
       for (let step = 1; step <= this.players.length; step++) {
         const index = (this.dealerIndex + step) % this.players.length;
@@ -523,13 +558,34 @@ export class PokerEngine {
     return true;
   }
 
+  _nextSolventPlayer(from) {
+    const total = this.players.length;
+
+    for (let step = 1; step <= total; step++) {
+      const index = (from + step) % total;
+
+      if (this.players[index].stack > 0) return index;
+    }
+
+    return from;
+  }
+
   _postBlind(index, amount) {
     const player = this.players[index];
     if (!player || player.stack <= 0) return;
 
     const paid = Math.min(amount, player.stack);
 
-    this._pay(player, paid);
+    player.stack -= paid;
+    player.currentBet += paid;
+    player.totalContribution += paid;
+
+    this.pot += paid;
+
+    if (player.stack === 0) {
+      player.allIn = true;
+      player.status = "all-in";
+    }
 
     this.history.push({
       player: index,
@@ -538,13 +594,13 @@ export class PokerEngine {
     });
   }
 
-  /* AÇÕES */
+  /* AÇÕES DO JOGADOR */
 
   async playerAction(action, amount = 0) {
     if (
       !this.handActive ||
       this.busy ||
-      this.currentPlayer !== this.humanIndex
+      this.currentPlayer !== this.humanPlayerIndex
     ) {
       return false;
     }
@@ -566,7 +622,7 @@ export class PokerEngine {
 
     this.emitAction({
       type: action,
-      player: this.humanIndex,
+      player: player.id,
       amount
     });
 
@@ -576,6 +632,7 @@ export class PokerEngine {
 
   _executeAction(player, action, amount = 0) {
     const callAmount = Math.max(0, this.currentBet - player.currentBet);
+    let paidAmount = 0;
 
     if (action === "fold") {
       player.folded = true;
@@ -589,27 +646,26 @@ export class PokerEngine {
     }
 
     else if (action === "call") {
-      if (callAmount <= 0) {
-        player.acted = true;
-      } else {
-        this._pay(player, Math.min(callAmount, player.stack));
-        player.acted = true;
-      }
+      paidAmount = Math.min(callAmount, player.stack);
+      this._pay(player, paidAmount);
+      player.acted = true;
     }
 
     else if (action === "raise") {
-      const target = Math.min(
-        Math.floor(Number(amount)),
-        player.currentBet + player.stack
-      );
+      const desiredTotal = Math.floor(Number(amount) || 0);
+      const maximumTotal = player.currentBet + player.stack;
+      const target = Math.min(desiredTotal, maximumTotal);
 
       const increase = target - this.currentBet;
-      const isAllIn = target === player.currentBet + player.stack;
+      const isAllIn = target === maximumTotal;
 
       if (target <= this.currentBet) return false;
       if (increase < this.lastRaiseSize && !isAllIn) return false;
 
-      this._pay(player, target - player.currentBet);
+      paidAmount = target - player.currentBet;
+      if (paidAmount <= 0) return false;
+
+      this._pay(player, paidAmount);
 
       if (increase >= this.lastRaiseSize) {
         this.lastRaiseSize = increase;
@@ -629,11 +685,15 @@ export class PokerEngine {
     else if (action === "allin") {
       if (player.stack <= 0) return false;
 
+      paidAmount = player.stack;
       const previousBet = this.currentBet;
-      this._pay(player, player.stack);
 
-      if (player.currentBet > previousBet) {
-        const increase = player.currentBet - previousBet;
+      this._pay(player, paidAmount);
+
+      const newBet = player.currentBet;
+
+      if (newBet > previousBet) {
+        const increase = newBet - previousBet;
 
         if (increase >= this.lastRaiseSize) {
           this.lastRaiseSize = increase;
@@ -646,7 +706,7 @@ export class PokerEngine {
           });
         }
 
-        this.currentBet = player.currentBet;
+        this.currentBet = newBet;
       }
 
       player.acted = true;
@@ -659,11 +719,7 @@ export class PokerEngine {
     this.history.push({
       player: player.id,
       type: action,
-      amount: action === "fold" || action === "check"
-        ? 0
-        : action === "call"
-          ? Math.min(callAmount, player.stack + callAmount)
-          : amount
+      amount: paidAmount
     });
 
     return true;
@@ -675,6 +731,7 @@ export class PokerEngine {
     player.stack -= paid;
     player.currentBet += paid;
     player.totalContribution += paid;
+
     this.pot += paid;
 
     if (player.stack === 0) {
@@ -683,17 +740,7 @@ export class PokerEngine {
     }
   }
 
-  /* PROGRESSÃO DAS RODADAS */
-
-  _roundComplete() {
-    const active = this.getPlayersAbleToAct();
-
-    if (active.length === 0) return true;
-
-    return active.every(player =>
-      player.acted && player.currentBet === this.currentBet
-    );
-  }
+  /* PROGRESSÃO DAS APOSTAS */
 
   async _advanceAfterAction() {
     this.emitUpdate();
@@ -737,6 +784,18 @@ export class PokerEngine {
     this._scheduleBot();
   }
 
+  _roundComplete() {
+    const active = this.getPlayersAbleToAct();
+
+    if (active.length === 0) return true;
+
+    return active.every(player =>
+      player.acted && player.currentBet === this.currentBet
+    );
+  }
+
+  /* PRÓXIMA STREET */
+
   async _advanceStreet() {
     this.busy = true;
     this._clearTimer();
@@ -747,13 +806,13 @@ export class PokerEngine {
     });
 
     this.currentBet = 0;
-    this.lastRaiseSize = this.bigBlind;
-    this.minRaise = this.bigBlind;
 
     if (this.street === "preflop") {
       this.street = "flop";
       this.communityCards.push(
-        this.deck.pop(), this.deck.pop(), this.deck.pop()
+        this.deck.pop(),
+        this.deck.pop(),
+        this.deck.pop()
       );
     }
 
@@ -767,7 +826,7 @@ export class PokerEngine {
       this.communityCards.push(this.deck.pop());
     }
 
-    else {
+    else if (this.street === "river") {
       await this._showdown();
       return;
     }
@@ -777,6 +836,8 @@ export class PokerEngine {
       street: this.street,
       cards: [...this.communityCards]
     });
+
+    this.emitUpdate();
 
     const first = this.nextActiveIndex(this.dealerIndex);
 
@@ -792,7 +853,7 @@ export class PokerEngine {
     this._scheduleBot();
   }
 
-  /* ALL-IN E RUNOUT */
+  /* ALL-IN: DISTRIBUIR CARTAS RESTANTES */
 
   async _runoutBoard() {
     this.busy = true;
@@ -802,7 +863,9 @@ export class PokerEngine {
       if (this.communityCards.length === 0) {
         this.street = "flop";
         this.communityCards.push(
-          this.deck.pop(), this.deck.pop(), this.deck.pop()
+          this.deck.pop(),
+          this.deck.pop(),
+          this.deck.pop()
         );
       } else if (this.communityCards.length === 3) {
         this.street = "turn";
@@ -819,13 +882,14 @@ export class PokerEngine {
       });
 
       this.emitUpdate();
-      await sleep(700);
+
+      await sleep(650);
     }
 
     await this._showdown();
   }
 
-  /* PREMIAÇÃO */
+  /* POTE SEM DISPUTA */
 
   _awardUncontested(winner) {
     const amount = this.pot;
@@ -842,6 +906,8 @@ export class PokerEngine {
     this._finishHand();
   }
 
+  /* SHOWDOWN E SIDE POTS */
+
   async _showdown() {
     this.busy = true;
     this.street = "showdown";
@@ -855,15 +921,16 @@ export class PokerEngine {
       ]);
     });
 
-    // Side pots: cada nível de contribuição é calculado separadamente.
+    const contributions = this.players.map(player =>
+      player.totalContribution
+    );
+
     const levels = [...new Set(
-      this.players
-        .map(player => player.totalContribution)
-        .filter(value => value > 0)
+      contributions.filter(value => value > 0)
     )].sort((a, b) => a - b);
 
-    const awards = new Map();
     let previous = 0;
+    const awards = new Map();
 
     for (const level of levels) {
       const contributors = this.players.filter(player =>
@@ -874,7 +941,6 @@ export class PokerEngine {
       previous = level;
 
       const eligible = contributors.filter(player => !player.folded);
-
       if (!eligible.length) continue;
 
       let best = null;
@@ -924,6 +990,8 @@ export class PokerEngine {
     this._finishHand();
   }
 
+  /* ENCERRAR MÃO */
+
   _finishHand() {
     this._clearTimer();
 
@@ -955,7 +1023,7 @@ export class PokerEngine {
     }
   }
 
-  /* IA */
+  /* INTELIGÊNCIA ARTIFICIAL */
 
   async botAction(player) {
     const strength = estimateStrength(
@@ -974,50 +1042,53 @@ export class PokerEngine {
     const random = Math.random();
     const bluff = random < 0.055;
 
+    const pressure = this.currentBet /
+      Math.max(1, player.stack);
+
     let action = "check";
     let amount = 0;
 
     if (callAmount === 0) {
       if (strength > 0.75 && random < 0.65) {
         action = "raise";
-        amount = player.currentBet +
-          Math.max(this.bigBlind, this.pot * 0.65);
-      } else if (
-        bluff &&
-        player.stack > this.bigBlind * 3
-      ) {
+
+        amount = Math.min(
+          player.currentBet +
+            Math.max(this.bigBlind, this.pot * 0.65),
+          player.currentBet + player.stack
+        );
+      }
+
+      else if (bluff && player.stack > this.bigBlind * 3) {
         action = "raise";
         amount = player.currentBet + this.bigBlind * 2;
       }
-    }
 
-    else if (
+    } else if (
       strength < 0.18 &&
-      callAmount > this.bigBlind &&
+      pressure > 0.3 &&
       !bluff
     ) {
       action = "fold";
-    }
 
-    else if (
+    } else if (
       strength < potOdds + 0.08 &&
-      callAmount > this.bigBlind &&
-      !bluff
+      !bluff &&
+      callAmount > this.bigBlind
     ) {
       action = "fold";
-    }
 
-    else if (
+    } else if (
       strength > 0.78 &&
       random < 0.4 &&
       player.stack > callAmount + this.bigBlind
     ) {
       action = "raise";
+
       amount = this.currentBet +
         Math.max(this.bigBlind, this.pot * 0.5);
-    }
 
-    else {
+    } else {
       action = "call";
     }
 
@@ -1044,13 +1115,15 @@ export class PokerEngine {
 
     if (!player || player.isHuman) return;
 
-    const delay = 900 + Math.random() * 1200;
+    const delay = 900 + Math.random() * 1300;
 
     this.actionTimer = setTimeout(async () => {
       if (
         !this.handActive ||
         this.currentPlayer !== player.id
-      ) return;
+      ) {
+        return;
+      }
 
       this.busy = true;
       player.status = "thinking";
@@ -1078,9 +1151,7 @@ export class PokerEngine {
       if (!success) {
         this._executeAction(
           player,
-          this.currentBet > player.currentBet
-            ? "call"
-            : "check"
+          this.currentBet > player.currentBet ? "call" : "check"
         );
       }
 
@@ -1094,7 +1165,7 @@ export class PokerEngine {
     }, delay);
   }
 
-  /* CONTROLE */
+  /* CONTROLE DE TEMPO */
 
   _clearTimer() {
     if (this.actionTimer) {
@@ -1102,6 +1173,20 @@ export class PokerEngine {
       this.actionTimer = null;
     }
   }
+
+  forceFold() {
+    if (
+      this.handActive &&
+      this.currentPlayer === this.humanPlayerIndex &&
+      !this.busy
+    ) {
+      return this.playerAction("fold");
+    }
+
+    return false;
+  }
+
+  /* PRÓXIMA MÃO */
 
   async nextHand() {
     if (this.handActive || this.busy) return false;
@@ -1113,6 +1198,8 @@ export class PokerEngine {
     return this.startHand();
   }
 
+  /* REINICIAR PARTIDA */
+
   async restart() {
     this._clearTimer();
 
@@ -1120,7 +1207,7 @@ export class PokerEngine {
     this.handActive = false;
 
     this.players.forEach(player => {
-      player.stack = STARTING_STACK;
+      player.stack = this.startingStack;
       player.cards = [];
       player.folded = false;
       player.allIn = false;
@@ -1132,6 +1219,7 @@ export class PokerEngine {
     });
 
     this.dealerIndex = 0;
+
     this.pot = 0;
     this.currentBet = 0;
     this.communityCards = [];
@@ -1145,17 +1233,5 @@ export class PokerEngine {
     this.emitUpdate();
 
     return this.startHand();
-  }
-
-  forceFold() {
-    if (
-      this.handActive &&
-      this.currentPlayer === this.humanIndex &&
-      !this.busy
-    ) {
-      return this.playerAction("fold");
-    }
-
-    return false;
   }
 }
