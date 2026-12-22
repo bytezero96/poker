@@ -4,9 +4,7 @@
    HTML + CSS + JavaScript 2D
    ========================================================= */
 
-/* =========================================================
-   01. DESIGN TOKENS
-   ========================================================= */
+/* 01. DESIGN TOKENS */
 
 :root {
   --background: #080d12;
@@ -38,9 +36,7 @@
   --display: "Playfair Display", serif;
 }
 
-/* =========================================================
-   02. RESET AND BASE
-   ========================================================= */
+/* 02. RESET AND BASE */
 
 * {
   box-sizing: border-box;
@@ -59,12 +55,10 @@ body {
   min-width: 320px;
   min-height: 100vh;
   color: var(--text);
-
   background:
     radial-gradient(ellipse at 50% 15%, rgba(42,61,58,.32), transparent 48%),
     radial-gradient(ellipse at 50% 100%, rgba(18,49,38,.18), transparent 55%),
     linear-gradient(135deg, #080d12, #0c141b 55%, #080d12);
-
   font-family: var(--font);
   overflow-x: hidden;
 }
@@ -102,9 +96,7 @@ input:focus-visible {
   background: #46564c;
 }
 
-/* =========================================================
-   03. BACKGROUND ATMOSPHERE
-   ========================================================= */
+/* 03. BACKGROUND ATMOSPHERE */
 
 .ambient-background {
   position: fixed;
@@ -141,9 +133,7 @@ input:focus-visible {
   background: radial-gradient(ellipse at center, transparent 25%, rgba(0,0,0,.38) 100%);
 }
 
-/* =========================================================
-   04. APPLICATION LAYOUT
-   ========================================================= */
+/* 04. APPLICATION LAYOUT */
 
 #game {
   position: relative;
@@ -157,7 +147,6 @@ input:focus-visible {
   min-width: 0;
   margin: 0 auto;
   padding: 18px 28px 30px;
-
   display: grid;
   grid-template-columns: minmax(0, 1fr) 245px;
   align-items: start;
@@ -189,20 +178,16 @@ input:focus-visible {
   isolation: isolate;
 }
 
-/* =========================================================
-   05. HEADER
-   ========================================================= */
+/* 05. HEADER */
 
 .topbar {
   position: relative;
   z-index: 10;
   height: 70px;
   padding: 0 clamp(16px, 3vw, 42px);
-
   display: flex;
   align-items: center;
   justify-content: space-between;
-
   border-bottom: 1px solid rgba(198,161,91,.13);
   background: rgba(6,11,14,.96);
   backdrop-filter: blur(18px);
@@ -230,12 +215,10 @@ input:focus-visible {
   height: 39px;
   display: grid;
   place-items: center;
-
   border: 1px solid var(--border);
   border-radius: 9px;
   color: #c3cbca;
   background: #111a21;
-
   cursor: pointer;
   font-size: 17px;
   transition: .2s ease;
@@ -256,14 +239,12 @@ input:focus-visible {
   height: 39px;
   display: grid;
   place-items: center;
-
   border: 1px solid rgba(198,161,91,.6);
   border-radius: 8px;
   color: var(--gold-light);
   font-family: var(--display);
   font-size: 17px;
   font-weight: 700;
-
   background: linear-gradient(145deg,#26332e,#111a1b);
   box-shadow: inset 0 0 15px rgba(198,161,91,.08);
 }
@@ -289,12 +270,10 @@ input:focus-visible {
 .table-information {
   gap: 12px;
   padding: 8px 17px;
-
   border: 1px solid rgba(255,255,255,.055);
   border-radius: 30px;
   color: #aab3b0;
   background: rgba(255,255,255,.025);
-
   font-size: 10px;
   letter-spacing: 1.5px;
 }
@@ -340,27 +319,22 @@ input:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
-/* =========================================================
-   06. PROFILE BUTTON
-   ========================================================= */
+/* 06. PROFILE BUTTON */
 
 .profile-button {
   display: flex;
   align-items: center;
   gap: 9px;
   padding: 6px 11px 6px 6px;
-
   border: 1px solid rgba(197,166,106,.28);
   border-radius: 30px;
   background: rgba(255,255,255,.035);
   color: #e5ca8a;
-
   cursor: pointer;
   font: inherit;
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 1px;
-
   transition: background .2s, border-color .2s;
 }
 
@@ -379,14 +353,11 @@ input:focus-visible {
   object-position: center;
 }
 
-/* =========================================================
-   07. TABLE INFORMATION
-   ========================================================= */
+/* 07. TABLE INFORMATION */
 
 .table-stage-top {
   min-height: 44px;
   padding: 0 12px 14px;
-
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -450,9 +421,7 @@ input:focus-visible {
   background: rgba(255,255,255,.1);
 }
 
-/* =========================================================
-   08. TABLE CONTAINER
-   ========================================================= */
+/* 08. TABLE CONTAINER */
 
 .table-container {
   position: relative;
@@ -477,9 +446,7 @@ input:focus-visible {
   pointer-events: none;
 }
 
-/* =========================================================
-   09. POKER TABLE
-   ========================================================= */
+/* 09. POKER TABLE */
 
 .poker-table {
   position: relative;
@@ -490,11 +457,9 @@ input:focus-visible {
   margin: 0 auto;
   border-radius: 50%;
   isolation: isolate;
-
   transform: perspective(1500px) rotateX(3deg) scaleY(.97);
   transform-origin: center center;
   background: #21170f;
-
   box-shadow:
     0 45px 65px rgba(0,0,0,.58),
     0 14px 0 #100c09,
@@ -503,18 +468,14 @@ input:focus-visible {
     0 35px 55px rgba(0,0,0,.5);
 }
 
-/* =========================================================
-   10. TABLE WOOD AND METAL
-   ========================================================= */
+/* 10. TABLE WOOD AND METAL */
 
 .table-outer-ring {
   position: absolute;
   inset: -1.8%;
   z-index: -4;
   border-radius: 50%;
-
   background: linear-gradient(145deg,#b38a52 0%,#55391f 16%,#21170f 42%,#8a6036 70%,#24160e 100%);
-
   box-shadow:
     inset 0 4px 7px rgba(255,235,190,.32),
     inset 0 -12px 20px rgba(0,0,0,.8),
@@ -527,9 +488,7 @@ input:focus-visible {
   z-index: -3;
   border: 9px solid #684525;
   border-radius: 50%;
-
   background: linear-gradient(115deg,#b58a50,#442b18 30%,#956b3c 65%,#302014);
-
   box-shadow:
     inset 0 4px 7px rgba(255,230,177,.28),
     inset 0 -8px 12px rgba(0,0,0,.72);
@@ -541,7 +500,6 @@ input:focus-visible {
   z-index: -2;
   border: 2px solid #d0ad70;
   border-radius: 50%;
-
   box-shadow:
     0 1px 4px rgba(0,0,0,.9),
     inset 0 1px 3px rgba(255,238,193,.5);
@@ -553,15 +511,12 @@ input:focus-visible {
   z-index: -1;
   border: 2px solid rgba(220,184,113,.55);
   border-radius: 50%;
-
   box-shadow:
     inset 0 0 0 3px rgba(12,29,21,.5),
     0 0 0 1px rgba(0,0,0,.5);
 }
 
-/* =========================================================
-   11. TABLE FELT
-   ========================================================= */
+/* 11. TABLE FELT */
 
 .table-felt {
   position: absolute;
@@ -569,11 +524,9 @@ input:focus-visible {
   z-index: -1;
   overflow: hidden;
   border-radius: 50%;
-
   background:
     radial-gradient(ellipse at 50% 36%, rgba(89,145,104,.35), transparent 57%),
     linear-gradient(145deg,#28674a,#194b36 52%,#103523);
-
   box-shadow:
     inset 0 12px 40px rgba(0,0,0,.22),
     inset 0 -18px 40px rgba(0,0,0,.35);
@@ -585,7 +538,6 @@ input:focus-visible {
   inset: 0;
   border-radius: 50%;
   opacity: .17;
-
   background-image: repeating-linear-gradient(
     45deg,
     rgba(255,255,255,.04) 0,
@@ -603,21 +555,17 @@ input:focus-visible {
   border-radius: 50%;
 }
 
-/* =========================================================
-   12. TABLE DECORATION
-   ========================================================= */
+/* 12. TABLE DECORATION */
 
 .table-decoration {
   position: absolute;
   top: 9%;
   left: 50%;
   width: 37%;
-
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
-
   transform: translateX(-50%);
   opacity: .7;
   pointer-events: none;
@@ -652,9 +600,7 @@ input:focus-visible {
   letter-spacing: 1px;
 }
 
-/* =========================================================
-   13. TABLE CENTER
-   ========================================================= */
+/* 13. TABLE CENTER */
 
 .table-center {
   position: absolute;
@@ -662,11 +608,9 @@ input:focus-visible {
   left: 50%;
   top: 49%;
   width: 60%;
-
   display: flex;
   flex-direction: column;
   align-items: center;
-
   transform: translate(-50%,-50%);
   pointer-events: none;
 }
@@ -698,9 +642,7 @@ input:focus-visible {
   min-height: 100px;
 }
 
-/* =========================================================
-   14. PLAYING CARDS
-   ========================================================= */
+/* 14. PLAYING CARDS */
 
 .playing-card {
   position: relative;
@@ -708,16 +650,13 @@ input:focus-visible {
   aspect-ratio: .69;
   flex: 0 0 auto;
   overflow: hidden;
-
   border: 1px solid rgba(0,0,0,.2);
   border-radius: 6px;
   background: linear-gradient(145deg,#fffefa,#e8e7df);
-
   box-shadow:
     0 9px 14px rgba(0,0,0,.35),
     0 2px 3px rgba(0,0,0,.2),
     inset 0 1px 1px rgba(255,255,255,.85);
-
   color: #17191b;
   transition: transform .2s ease;
 }
@@ -758,11 +697,9 @@ input:focus-visible {
 
 .card-placeholder {
   border: 1px solid rgba(215,187,128,.5);
-
   background:
     repeating-linear-gradient(45deg,rgba(255,255,255,.035) 0,rgba(255,255,255,.035) 2px,transparent 2px,transparent 5px),
     linear-gradient(145deg,#172a26,#0b1715);
-
   box-shadow:
     0 4px 8px rgba(0,0,0,.3),
     inset 0 0 0 3px rgba(215,187,128,.08);
@@ -783,9 +720,7 @@ input:focus-visible {
   width: clamp(46px,4.6vw,66px);
 }
 
-/* =========================================================
-   15. POT CENTER
-   ========================================================= */
+/* 15. POT CENTER */
 
 .pot-center {
   display: flex;
@@ -793,11 +728,9 @@ input:focus-visible {
   gap: 9px;
   margin-top: 15px;
   padding: 9px 20px;
-
   border: 1px solid rgba(230,201,135,.32);
   border-radius: 8px;
   background: rgba(5,20,14,.7);
-
   box-shadow:
     0 6px 20px rgba(0,0,0,.25),
     inset 0 1px rgba(255,255,255,.04);
@@ -844,7 +777,7 @@ input:focus-visible {
 }
 
 /* =========================================================
-   16. PLAYER LAYER — REDESIGNED
+   16. PLAYER LAYER — HORIZONTAL PLAYER CARDS
    ========================================================= */
 
 .player-layer {
@@ -855,51 +788,35 @@ input:focus-visible {
   pointer-events: none;
 }
 
-/*
-  Cartão horizontal:
-  avatar à esquerda;
-  nome, fichas e status à direita;
-  aposta posicionada abaixo do cartão.
-*/
-
 .player-seat {
   position: absolute;
   width: 158px;
   min-height: 76px;
-
   display: grid;
-  grid-template-columns: 48px minmax(0,1fr);
-  grid-template-rows: auto auto auto;
+  grid-template-columns: 46px minmax(0,1fr);
+  grid-template-rows: repeat(3,auto);
   align-content: center;
   align-items: center;
   column-gap: 10px;
   row-gap: 2px;
-
-  padding: 10px 11px;
-
+  padding: 10px 11px 12px;
   border: 1px solid rgba(224,197,143,.24);
   border-radius: 9px;
-
-  background:
-    linear-gradient(145deg,rgba(25,38,39,.98),rgba(8,15,18,.98));
-
+  background: linear-gradient(145deg,rgba(25,38,39,.98),rgba(8,15,18,.98));
   box-shadow:
     0 10px 22px rgba(0,0,0,.42),
     inset 0 1px rgba(255,255,255,.055);
-
   transform: translate(-50%,-50%);
   backdrop-filter: blur(8px);
-
   transition:
     border-color .2s ease,
     box-shadow .2s ease,
     opacity .2s ease,
     filter .2s ease;
-
   pointer-events: auto;
 }
 
-/* Pequeno detalhe dourado na lateral */
+/* Detalhe lateral */
 
 .player-seat::before {
   content: "";
@@ -913,11 +830,10 @@ input:focus-visible {
   opacity: .7;
 }
 
-/* Estado do jogador ativo */
+/* Jogador ativo */
 
 .player-seat.active {
   border-color: var(--casino-gold-light);
-
   box-shadow:
     0 0 0 1px rgba(230,201,135,.18),
     0 0 18px rgba(230,201,135,.17),
@@ -929,11 +845,10 @@ input:focus-visible {
   opacity: 1;
 }
 
-/* Estado vencedor */
+/* Vencedor */
 
 .player-seat.winner {
   border-color: #4cce9a;
-
   box-shadow:
     0 0 0 1px rgba(76,206,154,.16),
     0 0 18px rgba(76,206,154,.2),
@@ -944,7 +859,7 @@ input:focus-visible {
   background: #4cce9a;
 }
 
-/* Estado desistente */
+/* Jogador que desistiu */
 
 .player-seat.folded {
   opacity: .48;
@@ -961,27 +876,19 @@ input:focus-visible {
   position: relative;
   grid-column: 1;
   grid-row: 1 / span 3;
-
   width: 46px;
   height: 46px;
-
   display: grid;
   place-items: center;
   overflow: hidden;
-
   margin: 0;
-
   border: 2px solid rgba(224,197,143,.72);
   border-radius: 50%;
-
   color: #f0d59a;
-
   background: radial-gradient(circle at 30% 25%,#45544b,#17241e 70%);
-
   font-family: var(--display);
   font-size: 12px;
   font-weight: 700;
-
   box-shadow:
     0 3px 9px rgba(0,0,0,.38),
     inset 0 1px rgba(255,255,255,.12);
@@ -1011,29 +918,24 @@ input:focus-visible {
   grid-column: 2;
   grid-row: 1;
   align-self: end;
-
   width: 100%;
   max-width: 100%;
   overflow: hidden;
-
   color: #f0eee7;
   font-size: 10px;
   font-weight: 700;
   line-height: 1.3;
-
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* Quantidade de fichas */
+/* Fichas */
 
 .player-stack {
   grid-column: 2;
   grid-row: 2;
   align-self: center;
-
   margin-top: 1px;
-
   color: var(--gold-light);
   font-size: 12px;
   font-weight: 700;
@@ -1041,53 +943,44 @@ input:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
-/* Status: pensando, desistiu, all-in etc. */
+/* Status */
 
 .player-status {
   grid-column: 2;
   grid-row: 3;
   align-self: start;
-
   min-width: 0;
   max-width: 100%;
   overflow: hidden;
-
   margin-top: 1px;
-
   color: #9aa8a0;
   font-size: 8px;
   line-height: 1.3;
-
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* Aposta do jogador */
+/* Aposta */
 
 .player-bet {
   position: absolute;
   left: 50%;
   bottom: -13px;
-
+  z-index: 2;
   margin: 0;
   padding: 4px 9px;
-
   border: 1px solid rgba(198,161,91,.25);
   border-radius: 5px;
-
   color: #f1d99e;
   background: #302719;
-
   box-shadow: 0 3px 8px rgba(0,0,0,.3);
-
   font-size: 8px;
   font-weight: 700;
   white-space: nowrap;
-
   transform: translateX(-50%);
 }
 
-/* Indicador opcional de all-in, caso o JS aplique uma dessas classes */
+/* All-in */
 
 .player-seat.all-in,
 .player-seat.allin {
@@ -1099,24 +992,19 @@ input:focus-visible {
   background: #d56b6b;
 }
 
-/*
-  Barra de tempo individual.
-  Classes preparadas para o elemento que o JavaScript deverá
-  inserir dentro de cada .player-seat.
-*/
+/* Barra de tempo individual.
+   O JavaScript precisa criar os elementos correspondentes. */
 
 .player-turn-timer,
 .player-timer-track {
   position: absolute;
-  left: 7px;
-  right: 7px;
-  bottom: 3px;
-
+  left: 9px;
+  right: 9px;
+  bottom: 4px;
   height: 3px;
   overflow: hidden;
-
   border-radius: 5px;
-  background: rgba(255,255,255,.12);
+  background: rgba(255,255,255,.13);
 }
 
 .player-turn-timer-bar,
@@ -1124,18 +1012,14 @@ input:focus-visible {
   display: block;
   width: 100%;
   height: 100%;
-
   border-radius: inherit;
   background: #35b78c;
-
   transition:
     width .2s linear,
     background-color .2s linear;
 }
 
-/* =========================================================
-   17. PLAYER POSITIONS
-   ========================================================= */
+/* 17. PLAYER POSITIONS */
 
 .seat-0 {
   left: 50%;
@@ -1143,12 +1027,12 @@ input:focus-visible {
 }
 
 .seat-1 {
-  left: 91%;
+  left: 89%;
   top: 25%;
 }
 
 .seat-2 {
-  left: 91%;
+  left: 89%;
   top: 76%;
 }
 
@@ -1158,28 +1042,24 @@ input:focus-visible {
 }
 
 .seat-4 {
-  left: 9%;
+  left: 11%;
   top: 76%;
 }
 
 .seat-5 {
-  left: 9%;
+  left: 11%;
   top: 25%;
 }
 
-/* =========================================================
-   18. HUMAN PLAYER AREA
-   ========================================================= */
+/* 18. HUMAN PLAYER AREA */
 
 .player-area {
   position: relative;
   z-index: 5;
   margin-top: 4px;
   padding: 15px 20px;
-
   border: 1px solid rgba(198,161,91,.14);
   border-radius: 11px;
-
   background: linear-gradient(145deg,rgba(17,27,32,.94),rgba(9,16,21,.97));
   box-shadow: 0 14px 35px rgba(0,0,0,.22);
 }
@@ -1221,19 +1101,15 @@ input:focus-visible {
   border-radius: 7px;
 }
 
-/* =========================================================
-   19. ACTION PANEL
-   ========================================================= */
+/* 19. ACTION PANEL */
 
 .action-panel {
   position: relative;
   z-index: 5;
   margin-top: 12px;
   padding: 16px 19px;
-
   border: 1px solid rgba(198,161,91,.15);
   border-radius: 10px;
-
   background: linear-gradient(145deg,rgba(17,27,33,.97),rgba(9,16,21,.98));
   box-shadow: 0 14px 35px rgba(0,0,0,.25);
 }
@@ -1319,14 +1195,11 @@ input:focus-visible {
   justify-content: center;
   gap: 7px;
   padding: 0 12px;
-
   border: 1px solid transparent;
   border-radius: 7px;
-
   font-size: 10px;
   font-weight: 700;
   letter-spacing: .5px;
-
   cursor: pointer;
   transition: .2s ease;
 }
@@ -1377,9 +1250,7 @@ input:focus-visible {
   background: #315d82;
 }
 
-/* =========================================================
-   20. RAISE CONTROL
-   ========================================================= */
+/* 20. RAISE CONTROL */
 
 .raise-section {
   min-width: 0;
@@ -1459,9 +1330,7 @@ input:focus-visible {
   border-color: rgba(198,161,91,.4);
 }
 
-/* =========================================================
-   21. FINAL ACTIONS
-   ========================================================= */
+/* 21. FINAL ACTIONS */
 
 .final-actions {
   flex-direction: column;
@@ -1488,9 +1357,7 @@ input:focus-visible {
   background: #7c3037;
 }
 
-/* =========================================================
-   22. SIDEBAR
-   ========================================================= */
+/* 22. SIDEBAR */
 
 .game-sidebar {
   display: flex;
@@ -1602,10 +1469,8 @@ input:focus-visible {
   flex-direction: column;
   gap: 5px;
   padding: 14px;
-
   border: 1px solid rgba(198,161,91,.16);
   border-radius: 7px;
-
   background: linear-gradient(135deg,rgba(198,161,91,.1),rgba(198,161,91,.025));
 }
 
@@ -1666,19 +1531,15 @@ input:focus-visible {
   letter-spacing: 1px;
 }
 
-/* =========================================================
-   23. TABLE FOOTER
-   ========================================================= */
+/* 23. TABLE FOOTER */
 
 .table-stage-footer {
   min-height: 35px;
   padding: 0 18px;
   margin-top: 2px;
-
   display: flex;
   align-items: center;
   justify-content: space-between;
-
   color: #7e8b84;
 }
 
@@ -1696,9 +1557,7 @@ input:focus-visible {
   font-weight: 600;
 }
 
-/* =========================================================
-   24. RESULT BANNER
-   ========================================================= */
+/* 24. RESULT BANNER */
 
 .result-banner {
   position: relative;
@@ -1748,9 +1607,7 @@ input:focus-visible {
   margin-left: 8px;
 }
 
-/* =========================================================
-   25. TOAST
-   ========================================================= */
+/* 25. TOAST */
 
 .toast {
   position: fixed;
@@ -1758,18 +1615,14 @@ input:focus-visible {
   left: 50%;
   bottom: 25px;
   padding: 12px 19px;
-
   border: 1px solid rgba(198,161,91,.3);
   border-radius: 7px;
-
   color: #f0e5c9;
   background: #17231f;
   box-shadow: var(--shadow);
-
   font-size: 11px;
   opacity: 0;
   pointer-events: none;
-
   transform: translate(-50%,15px);
   transition: .25s ease;
 }
@@ -1779,9 +1632,7 @@ input:focus-visible {
   transform: translate(-50%,0);
 }
 
-/* =========================================================
-   26. MENU OVERLAY
-   ========================================================= */
+/* 26. MENU OVERLAY */
 
 .menu-overlay {
   position: fixed;
@@ -1809,7 +1660,6 @@ input:focus-visible {
     opacity: .5;
     transform: translateX(-20px);
   }
-
   to {
     opacity: 1;
     transform: translateX(0);
@@ -1896,9 +1746,7 @@ input:focus-visible {
   text-align: center;
 }
 
-/* =========================================================
-   27. AVATAR SELECTION MODAL
-   ========================================================= */
+/* 27. AVATAR SELECTION MODAL */
 
 .avatar-overlay[hidden] {
   display: none !important;
@@ -1921,10 +1769,8 @@ input:focus-visible {
   max-height: min(760px,90vh);
   overflow-y: auto;
   padding: 28px;
-
   border: 1px solid rgba(197,166,106,.22);
   border-radius: 16px;
-
   background: #101923;
   color: #f1f2f3;
   box-shadow: 0 25px 90px rgba(0,0,0,.55);
@@ -2103,9 +1949,7 @@ input:focus-visible {
   cursor: not-allowed;
 }
 
-/* =========================================================
-   28. HAND ASSISTANT
-   ========================================================= */
+/* 28. HAND ASSISTANT */
 
 .assistant-panel {
   width: 100%;
@@ -2113,7 +1957,6 @@ input:focus-visible {
   padding: 18px;
   border: 1px solid rgba(198,161,91,.22);
   border-radius: 14px;
-
   background: linear-gradient(145deg,rgba(22,34,39,.96),rgba(13,22,27,.98));
   color: #e8e5dc;
   box-shadow: 0 8px 24px rgba(0,0,0,.16);
@@ -2269,9 +2112,7 @@ input:focus-visible {
   line-height: 1.5;
 }
 
-/* =========================================================
-   29. RESPONSIVE — LAPTOP
-   ========================================================= */
+/* 29. RESPONSIVE — LAPTOP */
 
 @media (max-width: 1150px) {
   .main-layout {
@@ -2309,9 +2150,7 @@ input:focus-visible {
   }
 }
 
-/* =========================================================
-   30. RESPONSIVE — TABLET
-   ========================================================= */
+/* 30. RESPONSIVE — TABLET */
 
 @media (max-width: 900px) {
   .main-layout {
@@ -2364,15 +2203,15 @@ input:focus-visible {
     width: clamp(27px,7vw,40px);
   }
 
-  /* Cartões dos jogadores em telas menores */
+  /* Cartões dos jogadores */
 
   .player-seat {
     width: 116px;
-    min-height: 62px;
+    min-height: 64px;
     grid-template-columns: 36px minmax(0,1fr);
     column-gap: 7px;
     row-gap: 1px;
-    padding: 7px 8px;
+    padding: 7px 8px 10px;
     border-radius: 7px;
   }
 
@@ -2404,7 +2243,7 @@ input:focus-visible {
   .player-timer-track {
     left: 6px;
     right: 6px;
-    bottom: 2px;
+    bottom: 3px;
     height: 2px;
   }
 
@@ -2543,9 +2382,7 @@ input:focus-visible {
   }
 }
 
-/* =========================================================
-   31. RESPONSIVE — MOBILE
-   ========================================================= */
+/* 31. RESPONSIVE — MOBILE */
 
 @media (max-width: 600px) {
   .topbar {
@@ -2682,15 +2519,15 @@ input:focus-visible {
     font-size: 6px;
   }
 
-  /* Jogadores: cartões compactos horizontais */
+  /* Jogadores: cartões compactos */
 
   .player-seat {
     width: 104px;
-    min-height: 56px;
+    min-height: 58px;
     grid-template-columns: 31px minmax(0,1fr);
     column-gap: 6px;
     row-gap: 1px;
-    padding: 6px 7px;
+    padding: 6px 7px 9px;
     border-radius: 6px;
   }
 
@@ -2732,12 +2569,12 @@ input:focus-visible {
   }
 
   .seat-1 {
-    left: 91%;
+    left: 88%;
     top: 23%;
   }
 
   .seat-2 {
-    left: 91%;
+    left: 88%;
     top: 79%;
   }
 
@@ -2747,12 +2584,12 @@ input:focus-visible {
   }
 
   .seat-4 {
-    left: 9%;
+    left: 12%;
     top: 79%;
   }
 
   .seat-5 {
-    left: 9%;
+    left: 12%;
     top: 23%;
   }
 
@@ -2765,9 +2602,7 @@ input:focus-visible {
   }
 }
 
-/* =========================================================
-   32. RESPONSIVE — SMALL MOBILE
-   ========================================================= */
+/* 32. RESPONSIVE — SMALL MOBILE */
 
 @media (max-width: 380px) {
   .main-layout {
@@ -2780,10 +2615,10 @@ input:focus-visible {
 
   .player-seat {
     width: 96px;
-    min-height: 53px;
+    min-height: 55px;
     grid-template-columns: 28px minmax(0,1fr);
     column-gap: 5px;
-    padding: 5px 6px;
+    padding: 5px 6px 9px;
   }
 
   .player-avatar {
@@ -2828,9 +2663,7 @@ input:focus-visible {
   }
 }
 
-/* =========================================================
-   33. REDUCED MOTION
-   ========================================================= */
+/* 33. REDUCED MOTION */
 
 @media (prefers-reduced-motion: reduce) {
   *,
