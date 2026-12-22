@@ -2,6 +2,7 @@
 /* =========================================================
    ROYAL FLUSH — PREMIUM POKER ROOM
    Visual System 2D
+   Compatível com o index.html atual
    ========================================================= */
 
 :root {
@@ -47,7 +48,8 @@ body {
   min-height: 100vh;
   color: var(--text);
   background:
-    radial-gradient(ellipse at 50% 20%, #18242a 0%, transparent 55%),
+    radial-gradient(ellipse at 50% 15%, rgba(42,61,58,.32), transparent 48%),
+    radial-gradient(ellipse at 50% 100%, rgba(18,49,38,.18), transparent 55%),
     linear-gradient(135deg, #080d12, #0c141b 55%, #080d12);
   font-family: var(--font);
   overflow-x: hidden;
@@ -115,7 +117,7 @@ input:focus-visible {
 
 
 /* =========================================================
-   HEADER
+   APPLICATION
    ========================================================= */
 
 #game {
@@ -123,6 +125,24 @@ input:focus-visible {
   z-index: 1;
   min-height: 100vh;
 }
+
+.game-content {
+  width: min(1600px, 100%);
+  min-width: 0;
+  margin: 0 auto;
+  padding: 25px 30px 35px;
+}
+
+.table-area {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+
+/* =========================================================
+   HEADER
+   ========================================================= */
 
 .topbar {
   height: 78px;
@@ -260,42 +280,21 @@ input:focus-visible {
 
 
 /* =========================================================
-   MAIN LAYOUT
+   TABLE INFORMATION
+   Compatibilidade com possíveis metadados da mesa
    ========================================================= */
 
-.main-layout {
-  width: min(1600px, 100%);
-  margin: 0 auto;
-  padding: 25px 30px 35px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 275px;
-  align-items: start;
-  gap: 24px;
-}
-
-.game-content {
+.table-stage,
+.table-stage-top {
   min-width: 0;
-}
-
-
-/* =========================================================
-   TABLE STAGE
-   ========================================================= */
-
-.table-stage {
-  min-width: 0;
-}
-
-.table-stage-top,
-.table-stage-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
 }
 
 .table-stage-top {
   min-height: 48px;
   padding: 0 12px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 
 .table-meta {
@@ -358,28 +357,28 @@ input:focus-visible {
 
 /* =========================================================
    POKER TABLE
+   Estrutura atual: .table-area > .poker-table
    ========================================================= */
 
-.table-container {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 1.58 / 1;
-  min-height: 430px;
-  max-height: 660px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  perspective: 1100px;
+.table-area {
+  isolation: isolate;
+  padding: 8px 0 0;
 }
 
 .poker-table {
   position: relative;
   width: 91%;
-  height: 79%;
+  height: auto;
+  aspect-ratio: 1.58 / 1;
+  max-height: 660px;
+  margin: 0 auto;
+
   border-radius: 50%;
   isolation: isolate;
-  transform: rotateX(5deg);
+  transform: perspective(1100px) rotateX(5deg);
+
   background: #21170f;
+
   box-shadow:
     0 34px 45px rgba(0,0,0,.52),
     0 8px 0 #100d0a,
@@ -388,15 +387,24 @@ input:focus-visible {
     0 22px 38px rgba(0,0,0,.45);
 }
 
-/* Outer wooden body */
+/* Corpo externo em madeira */
 
 .table-outer-ring {
   position: absolute;
   inset: -1.8%;
   z-index: -4;
   border-radius: 50%;
+
   background:
-    linear-gradient(140deg, #9b7140 0%, #3b2616 15%, #1b130d 45%, #81572e 75%, #2b1a11 100%);
+    linear-gradient(
+      140deg,
+      #9b7140 0%,
+      #3b2616 15%,
+      #1b130d 45%,
+      #81572e 75%,
+      #2b1a11 100%
+    );
+
   box-shadow:
     inset 0 3px 5px rgba(255,231,180,.28),
     inset 0 -9px 15px rgba(0,0,0,.7),
@@ -409,8 +417,16 @@ input:focus-visible {
   z-index: -3;
   border-radius: 50%;
   border: 7px solid #5c3a20;
+
   background:
-    linear-gradient(115deg, #a47743, #3d2617 25%, #8b6034 65%, #2a1a10);
+    linear-gradient(
+      115deg,
+      #a47743,
+      #3d2617 25%,
+      #8b6034 65%,
+      #2a1a10
+    );
+
   box-shadow:
     inset 0 3px 5px rgba(255,225,173,.25),
     inset 0 -5px 9px rgba(0,0,0,.65);
@@ -422,6 +438,7 @@ input:focus-visible {
   z-index: -2;
   border-radius: 50%;
   border: 2px solid #c09a5c;
+
   box-shadow:
     0 1px 3px rgba(0,0,0,.8),
     inset 0 1px 2px rgba(255,230,180,.35);
@@ -433,6 +450,7 @@ input:focus-visible {
   z-index: -1;
   border-radius: 50%;
   border: 2px solid rgba(220,184,113,.55);
+
   box-shadow:
     inset 0 0 0 3px rgba(12,29,21,.5),
     0 0 0 1px rgba(0,0,0,.5);
@@ -442,11 +460,22 @@ input:focus-visible {
   position: absolute;
   inset: 2%;
   z-index: -1;
-  border-radius: 50%;
   overflow: hidden;
+  border-radius: 50%;
+
   background:
-    radial-gradient(ellipse at 50% 42%, rgba(70,133,96,.35), transparent 60%),
-    radial-gradient(ellipse at center, #246247 0%, #185139 48%, #103725 100%);
+    radial-gradient(
+      ellipse at 50% 42%,
+      rgba(70,133,96,.35),
+      transparent 60%
+    ),
+    radial-gradient(
+      ellipse at center,
+      #246247 0%,
+      #185139 48%,
+      #103725 100%
+    );
+
   box-shadow:
     inset 0 10px 30px rgba(0,0,0,.25),
     inset 0 -12px 35px rgba(0,0,0,.28);
@@ -458,6 +487,7 @@ input:focus-visible {
   inset: 0;
   border-radius: 50%;
   opacity: .12;
+
   background-image:
     repeating-linear-gradient(
       45deg,
@@ -477,53 +507,47 @@ input:focus-visible {
 }
 
 
-/* Table brand */
+/* =========================================================
+   TABLE BRAND
+   Compatível com .table-brand do HTML atual
+   ========================================================= */
 
-.table-decoration {
+.table-brand {
   position: absolute;
   left: 50%;
   top: 9%;
   width: 36%;
   transform: translateX(-50%);
+
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  opacity: .6;
-  pointer-events: none;
-}
 
-.table-decoration-line {
-  height: 1px;
-  flex: 1;
-  background: linear-gradient(90deg, transparent, rgba(224,195,137,.65));
-}
-
-.table-decoration-line:last-child {
-  transform: rotate(180deg);
-}
-
-.table-decoration-brand {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
   color: #d8c18e;
   font-family: var(--display);
   font-size: 10px;
+  font-weight: 600;
   letter-spacing: 2px;
   white-space: nowrap;
+
+  opacity: .7;
+  pointer-events: none;
 }
 
-.table-brand-symbol {
-  font-size: 17px;
+.table-brand-line {
+  height: 1px;
+  flex: 1;
+  background:
+    linear-gradient(
+      90deg,
+      transparent,
+      rgba(224,195,137,.65)
+    );
 }
 
-.table-decoration-brand small {
-  color: #b7a77d;
-  font-family: var(--font);
-  font-size: 6px;
-  letter-spacing: 2px;
+.table-brand-line:last-child {
+  transform: rotate(180deg);
 }
 
 
@@ -537,9 +561,11 @@ input:focus-visible {
   left: 50%;
   top: 49%;
   width: 55%;
+
   display: flex;
   flex-direction: column;
   align-items: center;
+
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
@@ -556,16 +582,11 @@ input:focus-visible {
   display: flex;
   align-items: center;
   gap: 9px;
+
   color: rgba(236,224,192,.7);
   font-size: 8px;
   font-weight: 700;
   letter-spacing: 2px;
-}
-
-.community-label-line {
-  width: 24px;
-  height: 1px;
-  background: rgba(222,190,126,.45);
 }
 
 .community-cards {
@@ -587,12 +608,16 @@ input:focus-visible {
   aspect-ratio: .69;
   flex: 0 0 auto;
   overflow: hidden;
+
   border-radius: 5px;
-  background: linear-gradient(145deg, #fffefa, #e8e7df);
   border: 1px solid rgba(0,0,0,.2);
+
+  background: linear-gradient(145deg, #fffefa, #e8e7df);
+
   box-shadow:
     0 4px 7px rgba(0,0,0,.28),
     0 1px 2px rgba(255,255,255,.7) inset;
+
   color: #17191b;
   transition: transform .2s ease;
 }
@@ -609,6 +634,7 @@ input:focus-visible {
   position: absolute;
   top: 5px;
   left: 6px;
+
   font-family: Georgia, serif;
   font-size: clamp(11px, 1.1vw, 16px);
   font-weight: 700;
@@ -641,7 +667,9 @@ input:focus-visible {
       transparent 5px
     ),
     linear-gradient(145deg, #172a26, #0b1715);
+
   border: 1px solid rgba(215,187,128,.5);
+
   box-shadow:
     0 4px 8px rgba(0,0,0,.3),
     inset 0 0 0 3px rgba(215,187,128,.08);
@@ -651,8 +679,10 @@ input:focus-visible {
   content: "♠";
   position: absolute;
   inset: 0;
+
   display: grid;
   place-items: center;
+
   color: rgba(222,190,126,.5);
   font-family: Georgia, serif;
   font-size: 22px;
@@ -667,10 +697,13 @@ input:focus-visible {
   display: flex;
   align-items: center;
   gap: 9px;
+
   margin-top: 17px;
   padding: 8px 18px;
+
   border: 1px solid rgba(223,191,125,.25);
   border-radius: 8px;
+
   background: rgba(8,24,18,.52);
   box-shadow: 0 5px 15px rgba(0,0,0,.12);
 }
@@ -724,6 +757,7 @@ input:focus-visible {
   position: absolute;
   inset: 0;
   z-index: 4;
+  overflow: visible;
   pointer-events: none;
 }
 
@@ -731,23 +765,40 @@ input:focus-visible {
   position: absolute;
   width: 130px;
   min-height: 100px;
+
   display: flex;
   flex-direction: column;
   align-items: center;
+
   padding: 8px 10px;
+
   border: 1px solid rgba(216,194,149,.18);
   border-radius: 9px;
+
   background:
-    linear-gradient(145deg, rgba(24,35,38,.97), rgba(10,18,21,.98));
+    linear-gradient(
+      145deg,
+      rgba(24,35,38,.97),
+      rgba(10,18,21,.98)
+    );
+
   box-shadow:
     0 9px 18px rgba(0,0,0,.35),
     inset 0 1px rgba(255,255,255,.035);
+
   transform: translate(-50%, -50%);
-  transition: border-color .2s ease, box-shadow .2s ease;
+
+  transition:
+    border-color .2s ease,
+    box-shadow .2s ease,
+    opacity .2s ease;
+
+  pointer-events: auto;
 }
 
 .player-seat.active {
   border-color: rgba(230,201,135,.85);
+
   box-shadow:
     0 0 0 2px rgba(230,201,135,.12),
     0 0 22px rgba(230,201,135,.17),
@@ -766,14 +817,24 @@ input:focus-visible {
 .player-avatar {
   width: 34px;
   height: 34px;
+
   display: grid;
   place-items: center;
+
   margin-bottom: 5px;
+
   border: 1px solid rgba(220,190,129,.55);
   border-radius: 50%;
+
   color: #f0d59a;
+
   background:
-    radial-gradient(circle at 30% 25%, #45544b, #17241e 70%);
+    radial-gradient(
+      circle at 30% 25%,
+      #45544b,
+      #17241e 70%
+    );
+
   font-family: var(--display);
   font-size: 11px;
   font-weight: 700;
@@ -782,15 +843,18 @@ input:focus-visible {
 .player-name {
   max-width: 100%;
   overflow: hidden;
+
   color: #e8e9e2;
   font-size: 10px;
   font-weight: 700;
+
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .player-stack {
   margin-top: 3px;
+
   color: var(--gold-light);
   font-size: 11px;
   font-weight: 700;
@@ -806,16 +870,20 @@ input:focus-visible {
 .player-bet {
   margin-top: 5px;
   padding: 3px 7px;
+
   border-radius: 4px;
+
   color: #f1d99e;
   background: rgba(198,161,91,.13);
+
   font-size: 8px;
   font-weight: 700;
   white-space: nowrap;
 }
 
 
-/* Six seats around the oval table */
+/* Six seats around the oval table.
+   Human player: seat-3, bottom center. */
 
 .seat-0 {
   left: 50%;
@@ -853,12 +921,22 @@ input:focus-visible {
    ========================================================= */
 
 .player-area {
+  position: relative;
+  z-index: 5;
+
   margin-top: 27px;
   padding: 17px 21px;
+
   border: 1px solid var(--border);
   border-radius: 12px;
+
   background:
-    linear-gradient(145deg, rgba(20,30,37,.96), rgba(12,20,26,.96));
+    linear-gradient(
+      145deg,
+      rgba(20,30,37,.96),
+      rgba(12,20,26,.96)
+    );
+
   box-shadow: 0 12px 30px rgba(0,0,0,.16);
 }
 
@@ -868,7 +946,7 @@ input:focus-visible {
   justify-content: space-between;
 }
 
-.player-hand-title h2 {
+.player-hand-header h2 {
   margin-top: 4px;
   color: #f1eee7;
   font-family: var(--display);
@@ -878,17 +956,22 @@ input:focus-visible {
 
 .hand-strength {
   padding: 7px 11px;
+
   border: 1px solid rgba(198,161,91,.2);
   border-radius: 5px;
+
   color: #d9c18e;
   background: rgba(198,161,91,.08);
+
   font-size: 9px;
 }
 
 .human-cards {
   display: flex;
   justify-content: center;
+  align-items: center;
   gap: 12px;
+
   min-height: 95px;
   padding: 12px 0 2px;
 }
@@ -903,12 +986,22 @@ input:focus-visible {
    ========================================================= */
 
 .action-panel {
+  position: relative;
+  z-index: 5;
+
   margin-top: 16px;
   padding: 18px 20px;
+
   border: 1px solid var(--border);
   border-radius: 12px;
+
   background:
-    linear-gradient(145deg, rgba(20,30,37,.98), rgba(12,20,26,.98));
+    linear-gradient(
+      145deg,
+      rgba(20,30,37,.98),
+      rgba(12,20,26,.98)
+    );
+
   box-shadow: 0 12px 30px rgba(0,0,0,.2);
 }
 
@@ -916,6 +1009,7 @@ input:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
+
   padding-bottom: 15px;
   border-bottom: 1px solid rgba(255,255,255,.07);
 }
@@ -924,6 +1018,7 @@ input:focus-visible {
   display: flex;
   align-items: center;
   gap: 9px;
+
   color: #d2d8d3;
   font-size: 11px;
 }
@@ -932,6 +1027,7 @@ input:focus-visible {
   width: 7px;
   height: 7px;
   border-radius: 50%;
+
   background: var(--gold);
   box-shadow: 0 0 10px rgba(198,161,91,.6);
 }
@@ -950,6 +1046,7 @@ input:focus-visible {
 
 .timer-information strong {
   width: 25px;
+
   color: #e9d29b;
   font-size: 11px;
   text-align: right;
@@ -959,6 +1056,7 @@ input:focus-visible {
 .timer-track {
   width: 75px;
   height: 4px;
+
   overflow: hidden;
   border-radius: 5px;
   background: #26332f;
@@ -977,6 +1075,7 @@ input:focus-visible {
   grid-template-columns: 1.1fr 1fr .9fr;
   align-items: center;
   gap: 14px;
+
   padding-top: 16px;
 }
 
@@ -988,16 +1087,21 @@ input:focus-visible {
 
 .action-button {
   min-height: 42px;
+
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 7px;
+
   padding: 0 12px;
+
   border: 1px solid transparent;
   border-radius: 6px;
+
   font-size: 10px;
   font-weight: 700;
   letter-spacing: .5px;
+
   cursor: pointer;
   transition: .2s ease;
 }
@@ -1049,7 +1153,9 @@ input:focus-visible {
 }
 
 
-/* Raise control */
+/* =========================================================
+   RAISE CONTROL
+   ========================================================= */
 
 .raise-section {
   min-width: 0;
@@ -1091,8 +1197,10 @@ input:focus-visible {
   width: 13px;
   height: 13px;
   appearance: none;
+
   border: 2px solid #f0d49a;
   border-radius: 50%;
+
   background: #96723d;
   box-shadow: 0 0 7px rgba(198,161,91,.4);
 }
@@ -1100,8 +1208,10 @@ input:focus-visible {
 #raiseSlider::-moz-range-thumb {
   width: 11px;
   height: 11px;
+
   border: 2px solid #f0d49a;
   border-radius: 50%;
+
   background: #96723d;
 }
 
@@ -1114,12 +1224,16 @@ input:focus-visible {
 
 .raise-presets button {
   padding: 5px 7px;
+
   border: 1px solid rgba(255,255,255,.08);
   border-radius: 4px;
+
   color: #9ba8a1;
   background: #17232a;
+
   font-size: 7px;
   font-weight: 700;
+
   cursor: pointer;
   transition: .2s ease;
 }
@@ -1130,7 +1244,9 @@ input:focus-visible {
 }
 
 
-/* Final actions */
+/* =========================================================
+   FINAL ACTIONS
+   ========================================================= */
 
 .final-actions {
   flex-direction: column;
@@ -1160,6 +1276,7 @@ input:focus-visible {
 
 /* =========================================================
    SIDEBAR
+   Só será exibida se existir no HTML
    ========================================================= */
 
 .game-sidebar {
@@ -1172,10 +1289,17 @@ input:focus-visible {
 
 .sidebar-panel {
   padding: 17px;
+
   border: 1px solid var(--border);
   border-radius: 10px;
+
   background:
-    linear-gradient(145deg, rgba(19,29,36,.96), rgba(12,20,26,.96));
+    linear-gradient(
+      145deg,
+      rgba(19,29,36,.96),
+      rgba(12,20,26,.96)
+    );
+
   box-shadow: 0 10px 25px rgba(0,0,0,.15);
 }
 
@@ -1208,8 +1332,10 @@ input:focus-visible {
   display: flex;
   justify-content: space-between;
   gap: 8px;
+
   padding: 9px 0;
   border-bottom: 1px solid rgba(255,255,255,.055);
+
   font-size: 9px;
 }
 
@@ -1229,10 +1355,13 @@ input:focus-visible {
 
 .history-live-indicator {
   padding: 4px 7px;
+
   border: 1px solid rgba(55,187,132,.2);
   border-radius: 4px;
+
   color: #58c795;
   background: rgba(55,187,132,.08);
+
   font-size: 7px;
   font-weight: 700;
   letter-spacing: 1px;
@@ -1241,6 +1370,7 @@ input:focus-visible {
 .history-list {
   max-height: 210px;
   overflow-y: auto;
+
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1248,11 +1378,13 @@ input:focus-visible {
 
 .history-empty {
   min-height: 90px;
+
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 8px;
+
   color: #78847e;
   text-align: center;
 }
@@ -1272,11 +1404,18 @@ input:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 5px;
+
   padding: 14px;
+
   border: 1px solid rgba(198,161,91,.16);
   border-radius: 7px;
+
   background:
-    linear-gradient(135deg, rgba(198,161,91,.1), rgba(198,161,91,.025));
+    linear-gradient(
+      135deg,
+      rgba(198,161,91,.1),
+      rgba(198,161,91,.025)
+    );
 }
 
 .profile-balance span {
@@ -1309,10 +1448,13 @@ input:focus-visible {
 .sidebar-footer-mark {
   width: 30px;
   height: 30px;
+
   display: grid;
   place-items: center;
+
   border: 1px solid var(--gold);
   border-radius: 6px;
+
   color: var(--gold-light);
   font-family: var(--display);
   font-size: 12px;
@@ -1344,12 +1486,16 @@ input:focus-visible {
 .result-banner {
   position: relative;
   z-index: 8;
+
   margin-top: 15px;
   padding: 25px;
+
   border: 1px solid rgba(198,161,91,.35);
   border-radius: 10px;
+
   background:
     linear-gradient(135deg, #1a2b25, #101b1c);
+
   box-shadow: 0 15px 35px rgba(0,0,0,.3);
   text-align: center;
 }
@@ -1377,10 +1523,13 @@ input:focus-visible {
 .next-hand-button {
   margin-top: 17px;
   padding: 11px 19px;
+
   border: 0;
   border-radius: 5px;
+
   color: #1c241c;
   background: linear-gradient(135deg, #e6cc91, #b58b49);
+
   font-size: 10px;
   font-weight: 800;
   cursor: pointer;
@@ -1400,15 +1549,21 @@ input:focus-visible {
   z-index: 100;
   left: 50%;
   bottom: 25px;
+
   padding: 12px 19px;
+
   border: 1px solid rgba(198,161,91,.3);
   border-radius: 7px;
+
   color: #f0e5c9;
   background: #17231f;
+
   box-shadow: var(--shadow);
+
   font-size: 11px;
   opacity: 0;
   pointer-events: none;
+
   transform: translate(-50%, 15px);
   transition: .25s ease;
 }
@@ -1427,8 +1582,10 @@ input:focus-visible {
   position: fixed;
   inset: 0;
   z-index: 200;
+
   display: flex;
   justify-content: flex-start;
+
   background: rgba(0,0,0,.7);
   backdrop-filter: blur(5px);
 }
@@ -1436,11 +1593,17 @@ input:focus-visible {
 .menu-panel {
   width: min(370px, 90vw);
   height: 100%;
+
   display: flex;
   flex-direction: column;
+
   border-right: 1px solid rgba(198,161,91,.2);
-  background: linear-gradient(155deg, #17232a, #0b1218);
+
+  background:
+    linear-gradient(155deg, #17232a, #0b1218);
+
   box-shadow: 20px 0 60px rgba(0,0,0,.4);
+
   animation: menuEnter .25s ease;
 }
 
@@ -1449,6 +1612,7 @@ input:focus-visible {
     opacity: .5;
     transform: translateX(-20px);
   }
+
   to {
     opacity: 1;
     transform: translateX(0);
@@ -1457,9 +1621,11 @@ input:focus-visible {
 
 .menu-header {
   min-height: 75px;
+
   display: flex;
   align-items: center;
   justify-content: space-between;
+
   padding: 0 22px;
   border-bottom: 1px solid var(--border);
 }
@@ -1471,6 +1637,7 @@ input:focus-visible {
 
 .menu-content h2 {
   margin: 8px 0 25px;
+
   color: #f0e9d9;
   font-family: var(--display);
   font-size: 25px;
@@ -1485,8 +1652,10 @@ input:focus-visible {
 .menu-info-row {
   display: flex;
   justify-content: space-between;
+
   padding: 13px 0;
   border-bottom: 1px solid rgba(255,255,255,.07);
+
   font-size: 11px;
 }
 
@@ -1528,7 +1697,9 @@ input:focus-visible {
 
 .menu-footer {
   padding: 17px 24px;
+
   border-top: 1px solid var(--border);
+
   color: #77847d;
   font-size: 8px;
   letter-spacing: 1.5px;
@@ -1566,11 +1737,13 @@ input:focus-visible {
 
 @media (max-width: 1150px) {
 
-  .main-layout {
-    grid-template-columns: minmax(0, 1fr) 235px;
-    gap: 15px;
+  .game-content {
     padding-left: 18px;
     padding-right: 18px;
+  }
+
+  .poker-table {
+    width: 94%;
   }
 
   .player-seat {
@@ -1596,7 +1769,6 @@ input:focus-visible {
   .final-actions .action-button {
     flex: 1;
   }
-
 }
 
 
@@ -1606,8 +1778,16 @@ input:focus-visible {
 
 @media (max-width: 900px) {
 
-  .main-layout {
-    grid-template-columns: 1fr;
+  .game-content {
+    padding: 18px;
+  }
+
+  .poker-table {
+    width: 96%;
+  }
+
+  .player-seat {
+    width: 105px;
   }
 
   .game-sidebar {
@@ -1619,15 +1799,6 @@ input:focus-visible {
   .sidebar-footer {
     display: none;
   }
-
-  .table-container {
-    min-height: 410px;
-  }
-
-  .player-seat {
-    width: 105px;
-  }
-
 }
 
 
@@ -1674,7 +1845,7 @@ input:focus-visible {
     font-size: 15px;
   }
 
-  .main-layout {
+  .game-content {
     padding: 12px 8px 25px;
   }
 
@@ -1699,30 +1870,20 @@ input:focus-visible {
     font-size: 6px;
   }
 
-  .table-container {
-    min-height: 290px;
-    aspect-ratio: 1.25 / 1;
-  }
-
   .poker-table {
     width: 96%;
-    height: 68%;
+    aspect-ratio: 1.25 / 1;
+    transform: perspective(900px) rotateX(4deg);
   }
 
   .table-wood-ring {
     border-width: 4px;
   }
 
-  .table-decoration {
+  .table-brand {
     top: 10%;
-  }
-
-  .table-decoration-brand {
     font-size: 7px;
-  }
-
-  .table-decoration-brand small {
-    font-size: 5px;
+    gap: 5px;
   }
 
   .table-center {
@@ -1737,10 +1898,6 @@ input:focus-visible {
   .community-label {
     font-size: 6px;
     letter-spacing: 1px;
-  }
-
-  .community-label-line {
-    width: 12px;
   }
 
   .community-cards {
@@ -1858,20 +2015,12 @@ input:focus-visible {
     top: 23%;
   }
 
-  .table-stage-footer {
-    padding: 0 7px;
-  }
-
-  .table-footer-item {
-    font-size: 7px;
-  }
-
   .player-area {
     margin-top: 20px;
     padding: 13px;
   }
 
-  .player-hand-title h2 {
+  .player-hand-header h2 {
     font-size: 16px;
   }
 
@@ -1926,7 +2075,6 @@ input:focus-visible {
   .game-sidebar {
     grid-template-columns: 1fr;
   }
-
 }
 
 
@@ -1949,10 +2097,6 @@ input:focus-visible {
     font-size: 7px;
   }
 
-  .table-container {
-    min-height: 260px;
-  }
-
   .raise-presets button {
     padding: 5px;
     font-size: 6px;
@@ -1968,6 +2112,11 @@ input:focus-visible {
 .table-stage-footer {
   min-height: 35px;
   padding: 0 14px;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
   color: #7e8b84;
 }
 
@@ -1975,6 +2124,7 @@ input:focus-visible {
   display: flex;
   align-items: center;
   gap: 7px;
+
   font-size: 8px;
   letter-spacing: 1px;
 }
@@ -1991,6 +2141,7 @@ input:focus-visible {
    ========================================================= */
 
 @media (prefers-reduced-motion: reduce) {
+
   *,
   *::before,
   *::after {
@@ -1998,4 +2149,5 @@ input:focus-visible {
     animation-duration: .01ms !important;
     transition-duration: .01ms !important;
   }
+
 }
