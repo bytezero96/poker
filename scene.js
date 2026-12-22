@@ -4,7 +4,7 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
 export function createScene() {
   const scene = new THREE.Scene();
 
-  scene.background = new THREE.Color("#080d12");
+  scene.background = null;
   scene.fog = new THREE.FogExp2("#080d12", 0.025);
 
   const ambientLight = new THREE.AmbientLight("#ffffff", 1.5);
