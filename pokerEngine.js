@@ -3,6 +3,7 @@
    ROYAL FLUSH — TEXAS HOLD'EM
    ENGINE 2D | 6 PLAYERS
    Vanilla JavaScript — GitHub Pages
+   HAND ASSISTANCE — COMPLETE MODE
 ===================================================== */
 
 export const SUITS = ["♠", "♥", "♦", "♣"];
@@ -220,6 +221,513 @@ export function compareHandResults(a, b) {
   if (a.rank < b.rank) return -1;
 
   return compareArrays(a.tiebreak, b.tiebreak);
+}
+
+/* =====================================================
+   ASSISTÊNCIA DE MÃO — COMPLETE MODE
+===================================================== */
+
+/*
+  Cria um baralho completo sem embaralhar.
+  Utilizado para calcular cartas desconhecidas.
+*/
+
+function createFullDeck() {
+  const deck = [];
+
+  for (const suit of SUITS) {
+    RANKS.forEach((rank, index) => {
+      deck.push({
+        suit,
+        rank,
+        value: index + 2
+      });
+    });
+  }
+
+  return deck;
+}
+
+/*
+  Identificador único para cada carta.
+*/
+
+function getCardKey(card) {
+  return `${card.rank}-${card.suit}`;
+}
+
+/*
+  Retorna as cartas que ainda não são conhecidas.
+  Considera as duas cartas do jogador e o board.
+*/
+
+function getRemainingCards(knownCards) {
+  const known = new Set(knownCards.map(getCardKey));
+
+  return createFullDeck().filter(
+    card => !known.has(getCardKey(card))
+  );
+}
+
+/*
+  Detecta possibilidades de Flush.
+*/
+
+function detectFlushDraw(cards) {
+  const suitCounts = new Map();
+
+  cards.forEach(card => {
+    suitCounts.set(
+      card.suit,
+      (suitCounts.get(card.suit) || 0) + 1
+    );
+  });
+
+  const entries = [...suitCounts.entries()]
+    .sort((a, b) => b[1] - a[1]);
+
+  if (!entries.length) return null;
+
+  const [suit, count] = entries[0];
+
+  if (count >= 5) {
+    return {
+      type: "flush",
+      name: "Flush",
+      status: "made",
+      suit,
+      cardsNeeded: 0,
+      description: "Você já possui um Flush."
+    };
+  }
+
+  if (count === 4) {
+    return {
+      type: "flush",
+      name: "Flush Draw",
+      status: "draw",
+      suit,
+      cardsNeeded: 1,
+      description: "Falta uma carta do mesmo naipe para completar o Flush."
+    };
+  }
+
+  if (count === 3) {
+    return {
+      type: "flush",
+      name: "Possibilidade de Flush",
+      status: "potential",
+      suit,
+      cardsNeeded: 2,
+      description: "Duas cartas do mesmo naipe ainda podem completar o Flush."
+    };
+  }
+
+  return null;
+}
+
+/*
+  Detecta possibilidades de Sequência.
+
+  Analisa todas as sequências possíveis de cinco valores,
+  incluindo A-2-3-4-5.
+*/
+
+function detectStraightDraw(cards) {
+  const values = [
+    ...new Set(cards.map(getValue))
+  ];
+
+  if (values.includes(14)) {
+    values.push(1);
+  }
+
+  const possibilities = [];
+
+  for (let start = 1; start <= 10; start++) {
+    const sequence = [];
+
+    for (let value = start; value < start + 5; value++) {
+      sequence.push(value);
+    }
+
+    const missing = sequence.filter(value => {
+      const normalized = value === 1 ? 14 : value;
+      return !values.includes(normalized);
+    });
+
+    if (missing.length > 0 && missing.length <= 2) {
+      possibilities.push({
+        sequence,
+        missing,
+        missingCount: missing.length
+      });
+    }
+  }
+
+  if (!possibilities.length) return null;
+
+  possibilities.sort((a, b) => {
+    return a.missingCount - b.missingCount;
+  });
+
+  const best = possibilities[0];
+
+  if (best.missingCount === 0) {
+    return {
+      type: "straight",
+      name: "Sequência",
+      status: "made",
+      cardsNeeded: 0,
+      description: "Você já possui uma Sequência."
+    };
+  }
+
+  if (best.missingCount === 1) {
+    const openEnded = possibilities.some(item =>
+      item.missingCount === 1 &&
+      item.missing[0] !== 1 &&
+      item.missing[0] !== 14
+    );
+
+    return {
+      type: "straight",
+      name: openEnded ? "Draw de Sequência" : "Gutshot",
+      status: "draw",
+      cardsNeeded: 1,
+      missingValues: best.missing,
+      description: openEnded
+        ? "Uma carta pode completar sua Sequência."
+        : "Você precisa de uma carta específica para completar a Sequência."
+    };
+  }
+
+  return {
+    type: "straight",
+    name: "Possibilidade de Sequência",
+    status: "potential",
+    cardsNeeded: 2,
+    missingValues: best.missing,
+    description: "Duas cartas específicas ainda podem formar uma Sequência."
+  };
+}
+
+/*
+  Compara a mão atual com todas as possibilidades
+  de uma próxima carta.
+
+  As cartas que geram uma mão melhor são consideradas outs.
+*/
+
+function calculateOuts(holeCards, communityCards, currentResult) {
+  const knownCards = [...holeCards, ...communityCards];
+  const remaining = getRemainingCards(knownCards);
+
+  if (!currentResult) return [];
+
+  return remaining.filter(card => {
+    const result = evaluateHand([
+      ...knownCards,
+      card
+    ]);
+
+    return (
+      result &&
+      compareHandResults(result, currentResult) > 0
+    );
+  });
+}
+
+/*
+  Calcula as probabilidades por enumeração.
+
+  Flop: testa todas as combinações possíveis de duas cartas.
+  Turn: testa todas as possibilidades de uma carta.
+  River: não existem cartas comunitárias restantes.
+
+  O cálculo mede a chance de terminar com uma mão
+  estritamente melhor que a mão atual.
+*/
+
+function calculateImprovementProbability(
+  holeCards,
+  communityCards,
+  currentResult
+) {
+  const cardsToCome = 5 - communityCards.length;
+
+  if (
+    !currentResult ||
+    cardsToCome <= 0 ||
+    cardsToCome > 2
+  ) {
+    return {
+      anyImprovement: null,
+      higherCategory: null,
+      totalOutcomes: 0,
+      improvedOutcomes: 0,
+      higherCategoryOutcomes: 0
+    };
+  }
+
+  const knownCards = [...holeCards, ...communityCards];
+  const remaining = getRemainingCards(knownCards);
+
+  let totalOutcomes = 0;
+  let improvedOutcomes = 0;
+  let higherCategoryOutcomes = 0;
+
+  function evaluateCompletion(completion) {
+    const finalResult = evaluateHand([
+      ...knownCards,
+      ...completion
+    ]);
+
+    if (!finalResult) return;
+
+    totalOutcomes++;
+
+    const comparison = compareHandResults(
+      finalResult,
+      currentResult
+    );
+
+    if (comparison > 0) {
+      improvedOutcomes++;
+    }
+
+    if (finalResult.rank > currentResult.rank) {
+      higherCategoryOutcomes++;
+    }
+  }
+
+  if (cardsToCome === 1) {
+    remaining.forEach(card => {
+      evaluateCompletion([card]);
+    });
+  }
+
+  if (cardsToCome === 2) {
+    for (let i = 0; i < remaining.length - 1; i++) {
+      for (let j = i + 1; j < remaining.length; j++) {
+        evaluateCompletion([
+          remaining[i],
+          remaining[j]
+        ]);
+      }
+    }
+  }
+
+  return {
+    anyImprovement: totalOutcomes
+      ? improvedOutcomes / totalOutcomes
+      : 0,
+
+    higherCategory: totalOutcomes
+      ? higherCategoryOutcomes / totalOutcomes
+      : 0,
+
+    totalOutcomes,
+    improvedOutcomes,
+    higherCategoryOutcomes
+  };
+}
+
+/*
+  Identifica possibilidades de melhoria
+  que ainda não foram concluídas.
+*/
+
+function getPotentialHands(cards, currentResult) {
+  const potentials = [];
+
+  const flushDraw = detectFlushDraw(cards);
+  const straightDraw = detectStraightDraw(cards);
+
+  if (
+    flushDraw &&
+    flushDraw.status !== "made"
+  ) {
+    potentials.push(flushDraw);
+  }
+
+  if (
+    straightDraw &&
+    straightDraw.status !== "made"
+  ) {
+    potentials.push(straightDraw);
+  }
+
+  if (currentResult && currentResult.rank === 3) {
+    potentials.push({
+      type: "full-house",
+      name: "Possibilidade de Full House",
+      status: "potential",
+      cardsNeeded: 1,
+      description: "Uma carta pode transformar sua Trinca em Full House."
+    });
+  }
+
+  if (currentResult && currentResult.rank === 2) {
+    potentials.push({
+      type: "full-house",
+      name: "Possibilidade de Full House",
+      status: "potential",
+      cardsNeeded: 1,
+      description: "Uma carta pode transformar seus Dois Pares em Full House."
+    });
+  }
+
+  return potentials;
+}
+
+/*
+  Função pública consumida pela interface.
+
+  Retorna um objeto organizado para o painel de assistência.
+*/
+
+export function analyzeHandAssistance(holeCards, communityCards) {
+  if (!Array.isArray(holeCards) || holeCards.length !== 2) {
+    return {
+      available: false,
+      stage: "waiting",
+      message: "Aguardando suas cartas."
+    };
+  }
+
+  if (!Array.isArray(communityCards)) {
+    communityCards = [];
+  }
+
+  if (communityCards.length > 5) {
+    return {
+      available: false,
+      stage: "invalid",
+      message: "Quantidade inválida de cartas comunitárias."
+    };
+  }
+
+  const allCards = [
+    ...holeCards,
+    ...communityCards
+  ];
+
+  /*
+    PRÉ-FLOP
+    Ainda não existe combinação de cinco cartas.
+  */
+
+  if (communityCards.length < 3) {
+    const preflopStrength = evaluatePreflop(holeCards);
+
+    return {
+      available: true,
+      stage: "preflop",
+
+      currentHand: {
+        rank: null,
+        name: "Pré-flop",
+        description: "Aguardando as cartas comunitárias."
+      },
+
+      preflop: {
+        strength: preflopStrength,
+        percentage: Math.round(preflopStrength * 100)
+      },
+
+      potentials: [],
+      outs: [],
+      outsCount: 0,
+
+      probabilities: {
+        anyImprovement: null,
+        higherCategory: null,
+        totalOutcomes: 0
+      },
+
+      message: "A análise de combinações começa no Flop."
+    };
+  }
+
+  /*
+    FLOP, TURN OU RIVER
+  */
+
+  const currentResult = evaluateHand(allCards);
+
+  if (!currentResult) {
+    return {
+      available: false,
+      stage: "invalid",
+      message: "Não foi possível avaliar suas cartas."
+    };
+  }
+
+  const potentials = getPotentialHands(
+    allCards,
+    currentResult
+  );
+
+  const outs = communityCards.length < 5
+    ? calculateOuts(holeCards, communityCards, currentResult)
+    : [];
+
+  const probabilities = calculateImprovementProbability(
+    holeCards,
+    communityCards,
+    currentResult
+  );
+
+  const remainingCards = 5 - communityCards.length;
+
+  let stageMessage = "";
+
+  if (remainingCards === 2) {
+    stageMessage = "Você ainda tem o Turn e o River.";
+  } else if (remainingCards === 1) {
+    stageMessage = "Você tem apenas o River para melhorar sua mão.";
+  } else {
+    stageMessage = "Todas as cartas comunitárias foram reveladas.";
+  }
+
+  return {
+    available: true,
+
+    stage: communityCards.length === 3
+      ? "flop"
+      : communityCards.length === 4
+        ? "turn"
+        : "river",
+
+    currentHand: {
+      rank: currentResult.rank,
+      name: currentResult.name,
+      tiebreak: [...currentResult.tiebreak],
+      cards: [...currentResult.cards],
+      description: `Sua melhor combinação atual é ${currentResult.name}.`
+    },
+
+    potentials,
+
+    outs: outs.map(card => ({
+      ...card,
+      key: getCardKey(card)
+    })),
+
+    outsCount: outs.length,
+
+    probabilities: {
+      anyImprovement: probabilities.anyImprovement,
+      higherCategory: probabilities.higherCategory,
+      totalOutcomes: probabilities.totalOutcomes,
+      improvedOutcomes: probabilities.improvedOutcomes,
+      higherCategoryOutcomes: probabilities.higherCategoryOutcomes
+    },
+
+    remainingCommunityCards: remainingCards,
+    message: stageMessage
+  };
 }
 
 /* =====================================================
