@@ -2674,3 +2674,360 @@ input:focus-visible {
     transition-duration: .01ms !important;
   }
 }
+
+/* =========================================================
+   ROYAL FLUSH — REFINAMENTO VISUAL 01
+   Mesa, jogadores, cartas e interface
+   Seletores da estrutura atual do index.html
+========================================================= */
+
+/* MESA */
+
+.table-stage {
+  position: relative;
+}
+
+.table-stage-top {
+  padding: 0 8px 12px;
+}
+
+.table-meta strong {
+  letter-spacing: .02em;
+}
+
+.blind-item strong {
+  font-family: var(--display);
+  text-shadow: 0 1px 8px rgba(198, 161, 91, .16);
+}
+
+.table-container {
+  isolation: isolate;
+}
+
+.poker-table {
+  box-shadow:
+    0 0 0 1px rgba(229, 202, 138, .28),
+    0 0 0 5px rgba(25, 17, 10, .95),
+    0 0 0 7px rgba(198, 161, 91, .18),
+    0 35px 65px rgba(0, 0, 0, .62),
+    0 14px 0 #100c09,
+    0 19px 0 #563820,
+    0 24px 0 #21170f;
+}
+
+.table-wood-ring {
+  filter: saturate(.88);
+}
+
+.table-metal-ring {
+  border-color: rgba(229, 202, 138, .82);
+}
+
+.table-inner-ring {
+  border-color: rgba(229, 202, 138, .42);
+}
+
+.table-felt {
+  background:
+    radial-gradient(
+      ellipse at 50% 35%,
+      rgba(104, 157, 112, .25),
+      transparent 62%
+    ),
+    linear-gradient(145deg, #286447, #194b36 52%, #103523);
+}
+
+.table-decoration {
+  opacity: .82;
+}
+
+.table-decoration-brand {
+  color: rgba(229, 202, 138, .72);
+  text-shadow: 0 2px 5px rgba(0, 0, 0, .5);
+}
+
+/* CARTAS COMUNITÁRIAS */
+
+.community-area {
+  gap: 13px;
+}
+
+.community-label {
+  color: rgba(239, 229, 205, .68);
+  letter-spacing: 2.4px;
+}
+
+.community-label-line {
+  opacity: .75;
+}
+
+.community-cards {
+  gap: 9px;
+}
+
+.playing-card {
+  border: 1px solid rgba(30, 30, 30, .22);
+  border-radius: 6px;
+  background: linear-gradient(145deg, #fffefa, #e8e5dc);
+  box-shadow:
+    0 2px 0 rgba(0, 0, 0, .2),
+    0 7px 13px rgba(0, 0, 0, .27);
+}
+
+.community-cards .playing-card {
+  transition: transform .16s ease, box-shadow .16s ease;
+}
+
+.community-cards .playing-card:not(.card-placeholder) {
+  box-shadow:
+    0 2px 0 rgba(0, 0, 0, .2),
+    0 8px 15px rgba(0, 0, 0, .32);
+}
+
+.card-placeholder {
+  border-color: rgba(229, 202, 138, .55);
+  background:
+    repeating-linear-gradient(
+      45deg,
+      rgba(255, 255, 255, .035) 0,
+      rgba(255, 255, 255, .035) 2px,
+      transparent 2px,
+      transparent 5px
+    ),
+    linear-gradient(145deg, #1b382e, #0b1715);
+}
+
+/* POTE CENTRAL */
+
+.pot-center {
+  border-color: rgba(229, 202, 138, .4);
+  background: linear-gradient(
+    145deg,
+    rgba(11, 34, 25, .94),
+    rgba(5, 17, 13, .94)
+  );
+  box-shadow:
+    0 7px 18px rgba(0, 0, 0, .3),
+    inset 0 1px rgba(255, 255, 255, .07);
+}
+
+.pot-icon {
+  text-shadow: 0 0 12px rgba(198, 161, 91, .28);
+}
+
+.pot-center-info strong {
+  text-shadow: 0 1px 8px rgba(198, 161, 91, .18);
+}
+
+.table-message {
+  letter-spacing: 1.5px;
+}
+
+/* JOGADORES */
+
+.player-seat {
+  border-color: rgba(214, 190, 145, .25);
+  border-radius: 9px;
+  background: linear-gradient(
+    145deg,
+    rgba(28, 41, 41, .98),
+    rgba(8, 15, 18, .99)
+  );
+  box-shadow:
+    0 9px 22px rgba(0, 0, 0, .43),
+    inset 0 1px rgba(255, 255, 255, .06);
+}
+
+.player-seat.active {
+  border-color: var(--gold-light);
+  background: linear-gradient(
+    145deg,
+    rgba(43, 53, 42, .99),
+    rgba(13, 23, 20, .99)
+  );
+  box-shadow:
+    0 0 0 1px rgba(229, 202, 138, .2),
+    0 0 19px rgba(198, 161, 91, .16),
+    0 10px 22px rgba(0, 0, 0, .45);
+}
+
+.player-seat.winner {
+  border-color: #e8ce91;
+  box-shadow:
+    0 0 0 1px rgba(232, 206, 145, .25),
+    0 0 24px rgba(198, 161, 91, .24),
+    0 10px 22px rgba(0, 0, 0, .45);
+}
+
+.player-seat.folded {
+  filter: saturate(.55);
+  opacity: .58;
+}
+
+.player-seat.all-in,
+.player-seat.allin {
+  border-color: rgba(217, 87, 87, .72);
+}
+
+.player-bet {
+  border-color: rgba(229, 202, 138, .38);
+  background: linear-gradient(145deg, #49391f, #251c12);
+  box-shadow: 0 3px 9px rgba(0, 0, 0, .4);
+}
+
+/* TEMPORIZADOR DOS ASSENTOS */
+
+.player-turn-timer,
+.player-timer-track {
+  height: 4px;
+  background: rgba(0, 0, 0, .65);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .5);
+}
+
+.player-turn-timer-bar,
+.player-timer-bar {
+  box-shadow: 0 0 5px rgba(53, 183, 140, .25);
+}
+
+/* ÁREA DO JOGADOR */
+
+.player-area {
+  border-color: rgba(198, 161, 91, .2);
+  background: linear-gradient(
+    145deg,
+    rgba(23, 34, 38, .98),
+    rgba(9, 16, 21, .99)
+  );
+  box-shadow:
+    0 12px 30px rgba(0, 0, 0, .25),
+    inset 0 1px rgba(255, 255, 255, .035);
+}
+
+.player-hand-header h2 {
+  letter-spacing: -.3px;
+}
+
+.hand-strength {
+  background: rgba(198, 161, 91, .1);
+}
+
+/* CONTROLES DE AÇÃO */
+
+.action-panel {
+  border-color: rgba(198, 161, 91, .2);
+  background: linear-gradient(
+    145deg,
+    rgba(23, 34, 40, .99),
+    rgba(9, 16, 21, .99)
+  );
+  box-shadow:
+    0 12px 30px rgba(0, 0, 0, .28),
+    inset 0 1px rgba(255, 255, 255, .04);
+}
+
+.action-top {
+  border-bottom-color: rgba(229, 202, 138, .1);
+}
+
+.action-button {
+  border-radius: 6px;
+  font-weight: 700;
+  letter-spacing: .025em;
+  transition:
+    background .16s ease,
+    border-color .16s ease,
+    filter .16s ease;
+}
+
+.action-button:not(:disabled):hover {
+  filter: brightness(1.12);
+}
+
+.action-button:disabled {
+  filter: saturate(.55);
+}
+
+.raise-presets button {
+  border-color: rgba(198, 161, 91, .14);
+  background: linear-gradient(180deg, #1c2a30, #142027);
+}
+
+.raise-presets button:hover {
+  background: #26372f;
+}
+
+/* SIDEBAR */
+
+.sidebar-panel {
+  border-color: rgba(198, 161, 91, .19);
+  background: linear-gradient(
+    145deg,
+    rgba(22, 33, 38, .98),
+    rgba(11, 18, 23, .99)
+  );
+  box-shadow:
+    0 8px 22px rgba(0, 0, 0, .2),
+    inset 0 1px rgba(255, 255, 255, .035);
+}
+
+.sidebar-panel-header {
+  border-bottom: 1px solid rgba(229, 202, 138, .09);
+  padding-bottom: 10px;
+}
+
+.sidebar-panel-header h3 {
+  letter-spacing: .1px;
+}
+
+/* FOOTER DA MESA */
+
+.table-stage-footer {
+  border-top-color: rgba(198, 161, 91, .13);
+}
+
+.table-footer-item strong {
+  font-variant-numeric: tabular-nums;
+}
+
+/* RESPOSTA A TELAS MENORES */
+
+@media (max-width: 760px) {
+  .community-cards {
+    gap: 5px;
+  }
+
+  .community-cards .playing-card {
+    width: clamp(37px, 9vw, 52px);
+  }
+
+  .player-seat {
+    backdrop-filter: blur(5px);
+  }
+}
+
+@media (max-width: 480px) {
+  .community-area {
+    gap: 8px;
+  }
+
+  .community-cards {
+    gap: 4px;
+  }
+
+  .pot-center {
+    padding: 7px 11px;
+  }
+
+  .player-area,
+  .action-panel {
+    border-radius: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .community-cards .playing-card,
+  .player-seat,
+  .action-button {
+    transition: none;
+  }
+}
