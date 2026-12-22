@@ -3233,3 +3233,282 @@ input:focus-visible {
     font-size: 10px;
   }
 }
+
+/* =========================================================
+   ROYAL FLUSH — REFINAMENTO VISUAL 03
+   Action Panel / Sidebar / Betting Controls
+========================================================= */
+
+/* PAINEL DE AÇÕES */
+
+.action-panel {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(198, 161, 91, .23);
+  border-radius: 10px;
+  background: linear-gradient(155deg, #19272e 0%, #111c22 65%, #0d171d 100%);
+  box-shadow:
+    0 10px 26px rgba(0, 0, 0, .28),
+    inset 0 1px rgba(255, 255, 255, .045);
+}
+
+.action-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(229, 202, 138, .45), transparent);
+  pointer-events: none;
+}
+
+.action-top {
+  border-bottom: 1px solid rgba(198, 161, 91, .12);
+}
+
+.action-top strong {
+  color: #ead7ad;
+  letter-spacing: .04em;
+}
+
+.action-hint {
+  color: #9ba8a6;
+}
+
+/* BOTÕES DE AÇÃO */
+
+.action-controls {
+  gap: 9px;
+}
+
+.action-button {
+  min-height: 43px;
+  border: 1px solid rgba(255, 255, 255, .1);
+  border-radius: 6px;
+  font-weight: 800;
+  letter-spacing: .045em;
+  text-transform: uppercase;
+  box-shadow:
+    inset 0 1px rgba(255, 255, 255, .09),
+    0 3px 7px rgba(0, 0, 0, .2);
+}
+
+.action-button.fold {
+  border-color: rgba(185, 91, 83, .4);
+  background: linear-gradient(180deg, #783e3b, #512a29);
+}
+
+.action-button.check {
+  border-color: rgba(91, 153, 116, .4);
+  background: linear-gradient(180deg, #347452, #214d38);
+}
+
+.action-button.call {
+  border-color: rgba(100, 161, 119, .45);
+  background: linear-gradient(180deg, #3d8058, #24543b);
+}
+
+.action-button.raise {
+  border-color: rgba(229, 202, 138, .48);
+  background: linear-gradient(180deg, #a27b3e, #715126);
+  color: #fff4dc;
+}
+
+.action-button.all-in {
+  border-color: rgba(203, 116, 78, .5);
+  background: linear-gradient(180deg, #a5523b, #71372d);
+}
+
+.action-button:not(:disabled):hover {
+  filter: brightness(1.13);
+  border-color: rgba(229, 202, 138, .55);
+}
+
+.action-button:disabled {
+  opacity: .38;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+/* CONTROLE DE APOSTA */
+
+.raise-control {
+  border-top: 1px solid rgba(198, 161, 91, .12);
+}
+
+.raise-header {
+  color: #c8c3b5;
+}
+
+.raise-amount {
+  color: #e5ca8a;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.raise-slider {
+  accent-color: #c6a15b;
+  cursor: pointer;
+}
+
+.raise-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.raise-presets button {
+  min-height: 29px;
+  padding: 0 10px;
+  border: 1px solid rgba(198, 161, 91, .2);
+  border-radius: 5px;
+  background: linear-gradient(180deg, #223139, #17242a);
+  color: #d9d4c6;
+  font-size: 11px;
+  font-weight: 700;
+  transition: background .15s ease, border-color .15s ease;
+}
+
+.raise-presets button:hover {
+  border-color: rgba(229, 202, 138, .5);
+  background: #2b3b3c;
+}
+
+/* SIDEBAR */
+
+.game-sidebar {
+  align-content: start;
+}
+
+.sidebar-panel {
+  overflow: hidden;
+  border: 1px solid rgba(198, 161, 91, .2);
+  border-radius: 9px;
+  background: linear-gradient(145deg, #19262c, #101a20);
+  box-shadow:
+    0 7px 20px rgba(0, 0, 0, .22),
+    inset 0 1px rgba(255, 255, 255, .035);
+}
+
+.sidebar-panel-header {
+  padding: 13px 14px;
+  border-bottom: 1px solid rgba(198, 161, 91, .13);
+  background: rgba(255, 255, 255, .018);
+}
+
+.sidebar-panel-header h3 {
+  color: #e6d4ac;
+  font-family: var(--display);
+  font-size: 14px;
+  letter-spacing: .025em;
+}
+
+.sidebar-panel-content {
+  padding: 13px 14px;
+}
+
+/* INFORMAÇÕES E ESTATÍSTICAS */
+
+.sidebar-stat {
+  padding: 9px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, .055);
+}
+
+.sidebar-stat:last-child {
+  border-bottom: 0;
+}
+
+.sidebar-stat span {
+  color: #8e9a9d;
+}
+
+.sidebar-stat strong {
+  color: #e5ca8a;
+  font-variant-numeric: tabular-nums;
+}
+
+/* HISTÓRICO DE AÇÕES */
+
+.history-item {
+  border-bottom: 1px solid rgba(255, 255, 255, .055);
+}
+
+.history-item:last-child {
+  border-bottom: 0;
+}
+
+.history-item strong {
+  color: #e5dfd0;
+}
+
+/* PERFIL E AVATAR */
+
+.profile-button {
+  border: 1px solid rgba(198, 161, 91, .2);
+  border-radius: 7px;
+  background: linear-gradient(145deg, #1c2b30, #111c21);
+  transition: border-color .15s ease, background .15s ease;
+}
+
+.profile-button:hover {
+  border-color: rgba(229, 202, 138, .55);
+  background: #24352f;
+}
+
+/* MODAL DE AVATARES */
+
+.avatar-modal {
+  border: 1px solid rgba(198, 161, 91, .35);
+  border-radius: 11px;
+  background: linear-gradient(145deg, #1a292f, #0c151a);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .6);
+}
+
+.avatar-option {
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, .035);
+  transition: border-color .15s ease, background .15s ease;
+}
+
+.avatar-option:hover,
+.avatar-option.selected {
+  border-color: #c6a15b;
+  background: rgba(198, 161, 91, .1);
+}
+
+/* RESPONSIVIDADE */
+
+@media (max-width: 760px) {
+  .action-panel {
+    border-radius: 8px;
+  }
+
+  .action-controls {
+    gap: 6px;
+  }
+
+  .action-button {
+    min-height: 40px;
+    font-size: 11px;
+  }
+
+  .sidebar-panel-header {
+    padding: 11px 12px;
+  }
+}
+
+@media (max-width: 420px) {
+  .action-controls {
+    gap: 5px;
+  }
+
+  .action-button {
+    min-height: 38px;
+    padding-inline: 7px;
+    font-size: 10px;
+  }
+
+  .raise-presets button {
+    padding-inline: 8px;
+  }
+}
