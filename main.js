@@ -1,3 +1,4 @@
+
 /* =========================================================
    ROYAL FLUSH — MAIN CONTROLLER
    Texas Hold'em 2D
@@ -39,7 +40,6 @@ const CONFIG = {
    ========================================================= */
 
 const AVATAR_STORAGE_KEY = "royal_flush_avatar";
-
 const DEFAULT_AVATAR = "assets/avatars/beauty.png";
 
 const AVATARS = [
@@ -308,7 +308,7 @@ function setImageWithFallback(image, path) {
     image.onerror = null;
 
     if (path !== DEFAULT_AVATAR) {
-      image.src = DEFAULT_AVATAR;
+      image.src = `./${DEFAULT_AVATAR}`;
     } else {
       image.style.display = "none";
     }
@@ -363,10 +363,7 @@ function updateAvatarPreview(path) {
     const isSelected = option.dataset.avatar === path;
 
     option.classList.toggle("selected", isSelected);
-    option.setAttribute(
-      "aria-pressed",
-      String(isSelected)
-    );
+    option.setAttribute("aria-pressed", String(isSelected));
   });
 }
 
@@ -400,11 +397,9 @@ function renderAvatarGallery() {
     };
 
     const label = document.createElement("span");
-
     label.textContent = avatar.name;
 
     option.append(image, label);
-
     option.addEventListener("click", () => {
       updateAvatarPreview(avatar.path);
       playSound("click");
@@ -426,7 +421,6 @@ function openAvatarModal() {
   updateAvatarPreview(selectedAvatar);
 
   elements.avatarOverlay.hidden = false;
-
   elements.closeAvatarModal?.focus();
 }
 
@@ -441,7 +435,6 @@ function closeAvatarModal() {
 
 function cancelAvatarSelection() {
   temporaryAvatar = selectedAvatar;
-
   closeAvatarModal();
 }
 
@@ -471,28 +464,12 @@ function confirmAvatarSelection() {
 
 function setupAvatarControls() {
   loadSavedAvatar();
-
   renderAvatarGallery();
 
-  elements.avatarBtn?.addEventListener(
-    "click",
-    openAvatarModal
-  );
-
-  elements.closeAvatarModal?.addEventListener(
-    "click",
-    cancelAvatarSelection
-  );
-
-  elements.cancelAvatarBtn?.addEventListener(
-    "click",
-    cancelAvatarSelection
-  );
-
-  elements.confirmAvatarBtn?.addEventListener(
-    "click",
-    confirmAvatarSelection
-  );
+  elements.avatarBtn?.addEventListener("click", openAvatarModal);
+  elements.closeAvatarModal?.addEventListener("click", cancelAvatarSelection);
+  elements.cancelAvatarBtn?.addEventListener("click", cancelAvatarSelection);
+  elements.confirmAvatarBtn?.addEventListener("click", confirmAvatarSelection);
 
   elements.avatarOverlay?.addEventListener("click", event => {
     if (event.target === elements.avatarOverlay) {
@@ -554,7 +531,6 @@ function setupHandAssistant() {
     </div>
 
     <div class="assistant-draws" id="assistantDraws"></div>
-
     <div class="assistant-features" id="assistantFeatures"></div>
 
     <p class="assistant-disclaimer" id="assistantDisclaimer">
@@ -583,9 +559,7 @@ function renderAssistantList(container, items, className) {
 
   container.innerHTML = "";
 
-  if (!Array.isArray(items) || !items.length) {
-    return;
-  }
+  if (!Array.isArray(items) || !items.length) return;
 
   items.forEach(item => {
     const element = document.createElement("div");
@@ -857,6 +831,10 @@ function createPlayerSeat(player, index, state) {
     seat.classList.add("winner");
   }
 
+  if (player.allIn) {
+    seat.classList.add("all-in");
+  }
+
   const status = getPlayerStatus(player, isCurrent);
 
   const avatar = document.createElement("div");
@@ -902,7 +880,11 @@ function createPlayerSeat(player, index, state) {
 
   seat.append(avatar, name, stack, playerStatus);
 
-  // Barra de tempo exibida somente no jogador da vez.
+  /*
+   * TIMER INDIVIDUAL
+   * O preenchimento é atualizado por updateTimerDisplay().
+   */
+
   if (
     isCurrent &&
     state.handActive &&
@@ -910,11 +892,12 @@ function createPlayerSeat(player, index, state) {
     !player.allIn
   ) {
     const timer = document.createElement("div");
-    timer.className = "player-timer";
+
+    timer.className = "player-turn-timer";
     timer.setAttribute("aria-label", "Tempo para jogar");
 
-    const fill = document.createElement("div");
-    fill.className = "player-timer-fill";
+    const fill = document.createElement("span");
+    fill.className = "player-turn-timer-bar";
 
     timer.appendChild(fill);
     seat.appendChild(timer);
@@ -922,16 +905,20 @@ function createPlayerSeat(player, index, state) {
 
   if (index === Number(state.dealerIndex)) {
     const dealer = document.createElement("span");
+
     dealer.className = "dealer-button";
     dealer.textContent = "D";
     dealer.title = "Dealer";
+
     seat.appendChild(dealer);
   }
 
   if (Number(player.currentBet) > 0) {
     const bet = document.createElement("div");
+
     bet.className = "player-bet";
     bet.textContent = `Aposta: ${formatMoney(player.currentBet)}`;
+
     seat.appendChild(bet);
   }
 
@@ -952,7 +939,6 @@ function renderPlayers(state) {
     );
   });
 
-  // Reaplica o tempo atual depois de reconstruir os cartões.
   updateTimerDisplay();
 }
 
@@ -1233,6 +1219,7 @@ function renderHistory(state) {
     entry.className = "history-entry";
 
     const description = document.createElement("span");
+
     description.textContent = getHistoryDescription(
       item,
       state.players
@@ -1286,10 +1273,12 @@ function stopTimer() {
 function updateTimerDisplay() {
   const percentage = Math.max(
     0,
-    Math.min(100, (remainingTime / CONFIG.decisionTime) * 100)
+    Math.min(
+      100,
+      (remainingTime / CONFIG.decisionTime) * 100
+    )
   );
 
-  // Contador numérico existente na interface.
   if (elements.timerText) {
     elements.timerText.textContent =
       remainingTime > 0
@@ -1297,22 +1286,20 @@ function updateTimerDisplay() {
         : "0s";
   }
 
-  // Barra de tempo existente no painel.
+  const hue = Math.round(120 * (percentage / 100));
+
   if (elements.timerBar) {
     elements.timerBar.style.width = `${percentage}%`;
-
-    const hue = Math.round(120 * (percentage / 100));
-
     elements.timerBar.style.background =
       `hsl(${hue}, 75%, 45%)`;
   }
 
-  // Barra individual dentro do cartão do jogador ativo.
-  document.querySelectorAll(".player-timer-fill").forEach(fill => {
-    const hue = Math.round(120 * (percentage / 100));
-
+  document.querySelectorAll(
+    ".player-turn-timer-bar"
+  ).forEach(fill => {
     fill.style.width = `${percentage}%`;
-    fill.style.background = `hsl(${hue}, 75%, 45%)`;
+    fill.style.backgroundColor =
+      `hsl(${hue}, 75%, 45%)`;
     fill.style.opacity = percentage > 0 ? "1" : "0";
   });
 }
@@ -1327,7 +1314,6 @@ function startTimer() {
 
   updateTimerDisplay();
 
-  // Atualiza a barra continuamente para um esvaziamento suave.
   timerInterval = setInterval(() => {
     const elapsed = (Date.now() - startedAt) / 1000;
 
@@ -1346,8 +1332,7 @@ function startTimer() {
       const currentIndex = getCurrentPlayerIndex(currentState);
       const humanIndex = getHumanIndex(currentState);
 
-      // O PokerEngine continua controlando as decisões dos bots.
-      // O cronômetro não força ações automáticas neles.
+      // Os bots continuam sendo controlados pelo PokerEngine.
       if (currentIndex !== humanIndex) return;
 
       const human = getHumanPlayer(currentState);
@@ -1356,8 +1341,8 @@ function startTimer() {
 
       const callAmount = getCallAmount(currentState);
 
-      // Regra automática para o jogador humano:
-      // sem aposta a pagar = CHECK; com aposta = FOLD.
+      // Sem valor a pagar: CHECK.
+      // Com valor a pagar: FOLD.
       if (callAmount > 0) {
         executeAction("fold");
       } else {
@@ -1403,9 +1388,6 @@ function updateTimerForTurn(state) {
     return;
   }
 
-  // Identifica uma jogada específica.
-  // A contagem reinicia quando muda o jogador ou quando uma
-  // nova ação/histórico indica que começou outro turno.
   const historyLength = Array.isArray(state.history)
     ? state.history.length
     : 0;
@@ -1445,7 +1427,6 @@ async function executeAction(action, amount = 0) {
   actionLocked = true;
   stopTimer();
 
-  // Faz a barra desaparecer imediatamente após a ação.
   remainingTime = 0;
   updateTimerDisplay();
 
@@ -1464,8 +1445,6 @@ async function executeAction(action, amount = 0) {
       playSound("chip");
     } else {
       showToast("Ação indisponível nesta situação.");
-
-      // Se a ação não foi aceita, permite reiniciar o cronômetro.
       previousTurn = null;
     }
 
@@ -1655,7 +1634,6 @@ function restartGame() {
   renderState(engine.getState());
 
   playSound("confirm");
-
   showToast("Partida reiniciada.");
 }
 
@@ -1733,55 +1711,42 @@ function showToast(message) {
 
 function setupControls() {
   elements.menuBtn?.addEventListener("click", openMenu);
-
   elements.closeMenu?.addEventListener("click", closeMenu);
-
   elements.closeMenuBottom?.addEventListener("click", closeMenu);
-
   elements.restartBtn?.addEventListener("click", restartGame);
-
   elements.soundBtn?.addEventListener("click", toggleSound);
-
 
   elements.foldBtn?.addEventListener("click", () => {
     executeAction("fold");
   });
 
-
   elements.checkBtn?.addEventListener("click", () => {
     executeAction("check");
   });
-
 
   elements.callBtn?.addEventListener("click", () => {
     executeAction("call");
   });
 
-
   elements.raiseBtn?.addEventListener("click", () => {
     const amount = Number(elements.raiseSlider?.value || 0);
-
     executeAction("raise", amount);
   });
-
 
   elements.allInBtn?.addEventListener("click", () => {
     executeAction("allin");
   });
-
 
   elements.raiseSlider?.addEventListener(
     "input",
     updateRaiseValue
   );
 
-
   document.querySelectorAll("[data-raise]").forEach(button => {
     button.addEventListener("click", () => {
       setRaisePreset(button.dataset.raise);
     });
   });
-
 
   elements.nextHandBtn?.addEventListener("click", () => {
     if (!engine) return;
@@ -1798,13 +1763,11 @@ function setupControls() {
     engine.nextHand();
   });
 
-
   elements.menuOverlay?.addEventListener("click", event => {
     if (event.target === elements.menuOverlay) {
       closeMenu();
     }
   });
-
 
   document.addEventListener("keydown", event => {
     if (event.key === "Escape") {
@@ -1815,7 +1778,6 @@ function setupControls() {
       }
     }
   });
-
 
   document.addEventListener(
     "pointerdown",
@@ -1838,11 +1800,9 @@ function initializeEngine() {
     humanName: CONFIG.humanName
   });
 
-
   engine.onUpdate(state => {
     renderState(state || engine.getState());
   });
-
 
   engine.onAction(action => {
     const state = engine.getState();
@@ -1867,11 +1827,9 @@ function initializeEngine() {
     }
   });
 
-
   engine.onRoundEnd(() => {
     renderState(engine.getState());
   });
-
 
   renderState(engine.getState());
 
@@ -1887,9 +1845,7 @@ function boot() {
   console.log("Royal Flush — inicializando...");
 
   setupControls();
-
   setupAvatarControls();
-
   setupHandAssistant();
 
   initializeEngine();
