@@ -3031,3 +3031,205 @@ input:focus-visible {
     transition: none;
   }
 }
+
+/* =========================================================
+   ROYAL FLUSH — REFINAMENTO VISUAL 02
+   Player Seats / Chips / Status / Action Feedback
+========================================================= */
+
+/* IDENTIDADE DOS JOGADORES */
+
+.player-seat {
+  min-width: 0;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.player-seat::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, .045),
+    transparent 42%
+  );
+  z-index: -1;
+}
+
+.player-seat .player-name {
+  color: #f0e8d7;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .025em;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, .6);
+}
+
+.player-seat .player-stack {
+  color: #e2c78f;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* AVATAR */
+
+.player-avatar {
+  flex-shrink: 0;
+  border: 2px solid rgba(198, 161, 91, .62);
+  background-color: #17231f;
+  box-shadow:
+    0 2px 7px rgba(0, 0, 0, .45),
+    inset 0 0 0 1px rgba(255, 255, 255, .07);
+}
+
+.player-seat.active .player-avatar {
+  border-color: #e5ca8a;
+  box-shadow:
+    0 0 0 2px rgba(198, 161, 91, .13),
+    0 0 12px rgba(198, 161, 91, .24);
+}
+
+/* INDICADORES DE ESTADO */
+
+.player-status {
+  font-weight: 800;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+
+.player-seat.active .player-status {
+  color: #e5ca8a;
+}
+
+.player-seat.folded .player-status {
+  color: #92999b;
+}
+
+.player-seat.winner .player-status {
+  color: #f0d69b;
+}
+
+/* FICHAS APOSTADAS */
+
+.player-bet {
+  border: 1px solid rgba(229, 202, 138, .4);
+  color: #f2dfb8;
+  font-weight: 800;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .6);
+  white-space: nowrap;
+}
+
+/* INDICADOR DO JOGADOR ATIVO */
+
+.player-seat.active {
+  transform: translateY(-2px);
+}
+
+.player-seat.active::after {
+  content: "";
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  bottom: 0;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #d7b875,
+    transparent
+  );
+  opacity: .85;
+  pointer-events: none;
+}
+
+/* ESTADO ALL-IN */
+
+.player-seat.all-in,
+.player-seat.allin {
+  border-color: rgba(201, 104, 83, .8);
+}
+
+.player-seat.all-in .player-status,
+.player-seat.allin .player-status {
+  color: #ed9a79;
+}
+
+/* RESULTADO DA RODADA */
+
+.result-banner {
+  border: 1px solid rgba(229, 202, 138, .36);
+  background: linear-gradient(
+    120deg,
+    rgba(42, 34, 20, .97),
+    rgba(22, 27, 24, .97)
+  );
+  box-shadow:
+    0 12px 35px rgba(0, 0, 0, .42),
+    inset 0 1px rgba(255, 255, 255, .05);
+}
+
+.result-banner strong {
+  color: #f0d69b;
+  letter-spacing: .025em;
+}
+
+/* TOAST */
+
+.toast {
+  border: 1px solid rgba(198, 161, 91, .28);
+  background: linear-gradient(145deg, #1b2a30, #101a20);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .4);
+}
+
+/* ASSISTENTE DE MÃO */
+
+.assistant-panel {
+  border-color: rgba(198, 161, 91, .22);
+  background: linear-gradient(145deg, #17262b, #0d171d);
+}
+
+.assistant-metrics > div {
+  border: 1px solid rgba(198, 161, 91, .12);
+  background: rgba(255, 255, 255, .025);
+  border-radius: 6px;
+}
+
+.assistant-metrics strong {
+  color: #e5ca8a;
+  font-variant-numeric: tabular-nums;
+}
+
+/* FOCO E ACESSIBILIDADE */
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid #d7b875;
+  outline-offset: 3px;
+}
+
+/* MOVIMENTAÇÃO CONTIDA */
+
+@media (prefers-reduced-motion: no-preference) {
+  .player-seat.active {
+    transition:
+      transform .18s ease,
+      border-color .18s ease,
+      box-shadow .18s ease;
+  }
+}
+
+@media (max-width: 600px) {
+  .player-seat.active {
+    transform: none;
+  }
+
+  .player-seat .player-name {
+    font-size: 11px;
+  }
+
+  .player-seat .player-stack {
+    font-size: 10px;
+  }
+}
