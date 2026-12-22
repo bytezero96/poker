@@ -11,7 +11,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+  <link
+    href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  >
 
   <link rel="stylesheet" href="./styles.css">
 </head>
@@ -61,7 +64,6 @@
 
     <div class="topbar-right">
 
-      <!-- PLAYER AVATAR BUTTON -->
       <button
         class="profile-button"
         id="avatarBtn"
@@ -78,11 +80,8 @@
       </button>
 
       <div class="header-pot">
-
         <span class="pot-caption">POTE ATUAL</span>
-
         <strong id="potValue">0</strong>
-
       </div>
 
       <button
@@ -110,15 +109,10 @@
         <div class="table-stage-top">
 
           <div class="table-meta">
-
             <span class="section-eyebrow">CASH GAME</span>
-
             <strong>Texas Hold'em</strong>
-
             <span class="table-meta-separator">/</span>
-
             <span>No-Limit</span>
-
           </div>
 
           <div class="blind-information">
@@ -143,6 +137,14 @@
         <!-- POKER TABLE -->
         <div class="table-container">
 
+          <!-- THREE.JS RENDER CONTAINER -->
+          <div
+            id="poker-3d-container"
+            aria-hidden="true"
+          ></div>
+
+
+          <!-- EXISTING 2D TABLE -->
           <div class="poker-table">
 
             <div class="table-outer-ring"></div>
@@ -150,6 +152,7 @@
             <div class="table-metal-ring"></div>
             <div class="table-inner-ring"></div>
             <div class="table-felt"></div>
+
 
             <!-- TABLE DETAILS -->
             <div class="table-decoration">
@@ -196,11 +199,8 @@
                 <div class="pot-icon">◆</div>
 
                 <div class="pot-center-info">
-
                   <span>POTE DA MESA</span>
-
                   <strong id="potCenterValue">0</strong>
-
                 </div>
 
                 <span class="pot-currency">FICHAS</span>
@@ -256,11 +256,8 @@
           <div class="player-hand-header">
 
             <div class="player-hand-title">
-
               <span class="section-eyebrow">PLAYER AREA</span>
-
               <h2>Sua mão</h2>
-
             </div>
 
             <span id="handStrength" class="hand-strength">
@@ -269,12 +266,9 @@
 
           </div>
 
-
           <div class="human-cards" id="humanCards">
-
             <div class="playing-card card-placeholder"></div>
             <div class="playing-card card-placeholder"></div>
-
           </div>
 
         </div>
@@ -288,13 +282,9 @@
         <div class="action-top">
 
           <div class="turn-information">
-
             <span class="turn-indicator"></span>
-
             <span id="turnText">Aguardando sua vez</span>
-
           </div>
-
 
           <div class="timer-information">
 
@@ -313,7 +303,6 @@
 
         <div class="action-controls">
 
-          <!-- FOLD / CHECK / CALL -->
           <div class="primary-actions">
 
             <button
@@ -325,7 +314,6 @@
               <span>Desistir</span>
             </button>
 
-
             <button
               class="action-button check-button"
               id="checkBtn"
@@ -334,7 +322,6 @@
               <span class="action-icon">✓</span>
               <span>Check</span>
             </button>
-
 
             <button
               class="action-button call-button"
@@ -352,13 +339,9 @@
           <div class="raise-section">
 
             <div class="raise-heading">
-
               <label for="raiseSlider">Aumentar aposta</label>
-
               <strong id="raiseValue">200</strong>
-
             </div>
-
 
             <input
               type="range"
@@ -370,17 +353,11 @@
               disabled
             >
 
-
             <div class="raise-presets">
-
               <button type="button" data-raise="min">MIN</button>
-
               <button type="button" data-raise="half">½ POTE</button>
-
               <button type="button" data-raise="pot">POTE</button>
-
               <button type="button" data-raise="max">MAX</button>
-
             </div>
 
           </div>
@@ -396,7 +373,6 @@
             >
               <span>Aumentar</span>
             </button>
-
 
             <button
               class="action-button allin-button"
@@ -452,7 +428,6 @@
           <span class="sidebar-header-icon">♠</span>
 
         </div>
-
 
         <div class="sidebar-information-list">
 
@@ -525,13 +500,9 @@
         </div>
 
         <div class="profile-balance">
-
           <span>STACK DISPONÍVEL</span>
-
           <strong id="humanStackValue">5.000</strong>
-
           <small>Fichas</small>
-
         </div>
 
       </section>
@@ -650,14 +621,12 @@
       <div class="menu-header">
 
         <div class="brand">
-
           <div class="brand-mark">RF</div>
 
           <div class="brand-copy">
             <strong>ROYAL FLUSH</strong>
             <small>PRIVATE POKER ROOM</small>
           </div>
-
         </div>
 
         <button
@@ -676,7 +645,6 @@
         <span class="section-eyebrow">GAME SETTINGS</span>
 
         <h2>Menu da mesa</h2>
-
 
         <div class="menu-information">
 
@@ -745,7 +713,11 @@
 </main>
 
 
+<!-- EXISTING POKER ENGINE -->
 <script type="module" src="./main.js"></script>
+
+<!-- THREE.JS INITIALIZATION -->
+<script type="module" src="./three-entry.js"></script>
 
 </body>
 </html>
