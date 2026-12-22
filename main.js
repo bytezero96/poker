@@ -35,7 +35,7 @@ const CONFIG = {
    DOM
    ========================================================= */
 
-const $ = (selector) => document.querySelector(selector);
+const $ = selector => document.querySelector(selector);
 
 const elements = {
   menuBtn: $("#menuBtn"),
@@ -51,8 +51,11 @@ const elements = {
   handStrength: $("#handStrength"),
 
   tableMessage: $("#tableMessage"),
+  roundNumber: $("#roundNumber"),
 
-  actionPanel: $("#actionPanel"),
+  humanStackValue: $("#humanStackValue"),
+  historyList: $("#historyList"),
+
   turnText: $("#turnText"),
   timerText: $("#timerText"),
   timerBar: $("#timerBar"),
@@ -93,9 +96,10 @@ let toastTimeout = null;
 
 let remainingTime = CONFIG.decisionTime;
 let previousTurn = null;
-let actionLocked = false;
 
+let actionLocked = false;
 let soundEnabled = true;
+let resultShownForRound = -1;
 
 
 /* =========================================================
@@ -120,7 +124,8 @@ function formatStreet(street) {
 
   const normalized = String(street || "").toLowerCase();
 
-  return labels[normalized] || String(street || "AGUARDANDO").toUpperCase();
+  return labels[normalized] ||
+    String(street || "AGUARDANDO").toUpperCase();
 }
 
 
@@ -154,8 +159,7 @@ function getCurrentPlayerIndex(state) {
 
 
 function getHumanPlayer(state) {
-  const index = getHumanIndex(state);
-  return state.players?.[index] || null;
+  return state.players?.[getHumanIndex(state)] || null;
 }
 
 
@@ -167,10 +171,21 @@ function getCallAmount(state) {
   return Math.max(
     0,
     Math.min(
-      Number(state.currentBet || 0) - Number(human.currentBet || 0),
+      Number(state.currentBet || 0) -
+        Number(human.currentBet || 0),
       Number(human.stack || 0)
     )
   );
+}
+
+
+function escapeHTML(value) {
+  return String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
 }
 
 
@@ -273,22 +288,39 @@ function renderCards(container, cards, expectedCount, hidden = false) {
 
 
 /* =========================================================
-   PLAYER RENDERING
+   PLAYER POSITIONS
    ========================================================= */
+
+// Índice do motor -> posição visual na mesa.
+// O jogador humano (índice 5) fica na parte inferior.
+
+const VISUAL_SEAT_MAP = [0, 1, 2, 4, 5, 3];
+
 
 function getPlayerStatus(player, isCurrentPlayer) {
   if (player.folded) return "Desistiu";
   if (player.allIn) return "ALL-IN";
 
-  if (isCurrentPlayer) return "Jogando";
+  if (player.status === "thinking") return "Pensando...";
+  if (player.status === "eliminated") return "Eliminado";
 
-  if (player.status) return player.status;
+  if (isCurrentPlayer) return "Jogando";
 
   if (player.currentBet > 0) {
     return `Aposta ${formatMoney(player.currentBet)}`;
   }
 
   return "Na mesa";
+}
+
+
+function getInitials(name) {
+  return String(name || "Jogador")
+    .split(/\s+/)
+    .slice(0, 2)
+    .map(part => part[0])
+    .join("")
+    .toUpperCase();
 }
 
 
@@ -299,9 +331,11 @@ function createPlayerSeat(player, index, state) {
   const isHuman = index === humanIndex || player.isHuman;
   const isCurrent = index === currentIndex;
 
+  const visualPosition = VISUAL_SEAT_MAP[index] ?? index;
+
   const seat = document.createElement("div");
 
-  seat.className = `player-seat seat-${index}`;
+  seat.className = `player-seat seat-${visualPosition}`;
 
   if (isHuman) {
     seat.classList.add("human-seat");
@@ -315,65 +349,48 @@ function createPlayerSeat(player, index, state) {
     seat.classList.add("folded");
   }
 
-  if (
-    Array.isArray(state.winners) &&
-    state.winners.some(winner =>
-      winner === index ||
-      winner?.id === player.id
-    )
-  ) {
+  const winner = Array.isArray(state.winners) &&
+    state.winners.some(item =>
+      Number(item.player) === Number(player.id)
+    );
+
+  if (winner) {
     seat.classList.add("winner");
   }
 
-  const initials = String(player.name || "Jogador")
-    .split(/\s+/)
-    .slice(0, 2)
-    .map(part => part[0])
-    .join("")
-    .toUpperCase();
-
   const status = getPlayerStatus(player, isCurrent);
 
-  const cards = document.createElement("div");
-  cards.className = "player-cards";
+  const avatar = document.createElement("div");
+  avatar.className = "player-avatar";
+  avatar.textContent = getInitials(player.name);
 
-  // As cartas dos adversários ficam ocultas.
-  // As cartas do jogador humano são mostradas abaixo da mesa.
-  renderCards(
-    cards,
-    isHuman ? player.cards : [],
-    2,
-    !isHuman
-  );
+  const name = document.createElement("div");
+  name.className = "player-name";
+  name.textContent = player.name || "Jogador";
 
-  seat.innerHTML = `
-    <div class="player-avatar">${initials}</div>
+  const stack = document.createElement("div");
+  stack.className = "player-stack";
+  stack.textContent = formatMoney(player.stack);
 
-    <div class="player-name">
-      ${escapeHTML(player.name || "Jogador")}
-    </div>
+  const playerStatus = document.createElement("div");
+  playerStatus.className = "player-status";
+  playerStatus.textContent = status;
 
-    <div class="player-stack">
-      ${formatMoney(player.stack)}
-    </div>
+  seat.append(avatar, name, stack, playerStatus);
 
-    <div class="player-status">
-      ${escapeHTML(status)}
-    </div>
-  `;
+  if (index === Number(state.dealerIndex)) {
+    const dealer = document.createElement("span");
+    dealer.className = "dealer-button";
+    dealer.textContent = "D";
+    dealer.title = "Dealer";
+    seat.appendChild(dealer);
+  }
 
   if (Number(player.currentBet) > 0) {
     const bet = document.createElement("div");
     bet.className = "player-bet";
     bet.textContent = `Aposta: ${formatMoney(player.currentBet)}`;
     seat.appendChild(bet);
-  }
-
-  if (isHuman) {
-    const cardsLabel = document.createElement("div");
-    cardsLabel.className = "player-cards";
-    cardsLabel.append(...cards.childNodes);
-    seat.appendChild(cardsLabel);
   }
 
   return seat;
@@ -437,21 +454,42 @@ function renderHumanHand(state) {
     handName = "Mão em formação";
   }
 
-  elements.handStrength.textContent = handName;
+  if (elements.handStrength) {
+    elements.handStrength.textContent = handName;
+  }
 }
 
 
 /* =========================================================
-   HEADER AND POT
+   HEADER AND PLAYER BALANCE
    ========================================================= */
 
 function renderHeader(state) {
-  elements.streetLabel.textContent = formatStreet(state.street);
+  if (elements.streetLabel) {
+    elements.streetLabel.textContent = formatStreet(state.street);
+  }
 
   const pot = formatMoney(state.pot);
 
-  elements.potValue.textContent = pot;
-  elements.potCenterValue.textContent = pot;
+  if (elements.potValue) {
+    elements.potValue.textContent = pot;
+  }
+
+  if (elements.potCenterValue) {
+    elements.potCenterValue.textContent = pot;
+  }
+
+  if (elements.roundNumber) {
+    elements.roundNumber.textContent =
+      String(state.roundNumber || 0).padStart(2, "0");
+  }
+
+  const human = getHumanPlayer(state);
+
+  if (human && elements.humanStackValue) {
+    elements.humanStackValue.textContent =
+      formatMoney(human.stack);
+  }
 }
 
 
@@ -460,7 +498,9 @@ function renderHeader(state) {
    ========================================================= */
 
 function setButtonState(button, enabled) {
-  if (button) button.disabled = !enabled;
+  if (button) {
+    button.disabled = !enabled;
+  }
 }
 
 
@@ -476,54 +516,76 @@ function renderActions(state) {
     state.handActive &&
     currentIndex === humanIndex &&
     !human.folded &&
-    !human.allIn;
+    !human.allIn &&
+    state.canAct !== false;
 
   const callAmount = getCallAmount(state);
   const canCheck = callAmount === 0;
 
-  elements.turnText.textContent = isHumanTurn
-    ? "Sua vez de jogar"
-    : state.handActive
-      ? `Vez de ${state.players[currentIndex]?.name || "adversário"}`
-      : "Aguardando próxima rodada";
+  if (elements.turnText) {
+    elements.turnText.textContent = isHumanTurn
+      ? "Sua vez de jogar"
+      : state.handActive
+        ? `Vez de ${state.players[currentIndex]?.name || "adversário"}`
+        : "Aguardando próxima rodada";
+  }
 
   setButtonState(elements.foldBtn, isHumanTurn);
   setButtonState(elements.checkBtn, isHumanTurn && canCheck);
   setButtonState(elements.callBtn, isHumanTurn && !canCheck);
+
   setButtonState(elements.raiseBtn, isHumanTurn);
   setButtonState(elements.allInBtn, isHumanTurn);
 
-  elements.callBtnText.textContent = callAmount > 0
-    ? `Pagar ${formatMoney(callAmount)}`
-    : "Pagar";
+  if (elements.callBtnText) {
+    elements.callBtnText.textContent = callAmount > 0
+      ? `Pagar ${formatMoney(callAmount)}`
+      : "Pagar";
+  }
 
   const minimumRaise = Math.max(
-    Number(state.currentBet || 0) + Number(state.minRaise || CONFIG.bigBlind),
+    Number(state.currentBet || 0) +
+      Number(state.minRaise || CONFIG.bigBlind),
     Number(human.currentBet || 0) + CONFIG.bigBlind
   );
 
-  const maximumRaise = Number(human.currentBet || 0) + Number(human.stack || 0);
+  const maximumRaise =
+    Number(human.currentBet || 0) + Number(human.stack || 0);
 
-  elements.raiseSlider.min = Math.min(minimumRaise, maximumRaise);
-  elements.raiseSlider.max = Math.max(minimumRaise, maximumRaise);
-  elements.raiseSlider.step = 50;
+  if (elements.raiseSlider) {
+    elements.raiseSlider.min = Math.min(
+      minimumRaise,
+      maximumRaise
+    );
 
-  if (!isHumanTurn || maximumRaise < minimumRaise) {
-    elements.raiseSlider.disabled = true;
-    elements.raiseBtn.disabled = true;
-  } else {
-    elements.raiseSlider.disabled = false;
+    elements.raiseSlider.max = Math.max(
+      minimumRaise,
+      maximumRaise
+    );
+
+    elements.raiseSlider.step = 50;
+
+    const canRaise =
+      isHumanTurn &&
+      maximumRaise >= minimumRaise;
+
+    elements.raiseSlider.disabled = !canRaise;
+
+    setButtonState(elements.raiseBtn, canRaise);
+
+    let sliderValue = Number(elements.raiseSlider.value);
+
+    sliderValue = Math.max(
+      Number(elements.raiseSlider.min),
+      Math.min(sliderValue, Number(elements.raiseSlider.max))
+    );
+
+    elements.raiseSlider.value = sliderValue;
+
+    if (elements.raiseValue) {
+      elements.raiseValue.textContent = formatMoney(sliderValue);
+    }
   }
-
-  let sliderValue = Number(elements.raiseSlider.value);
-
-  sliderValue = Math.max(
-    Number(elements.raiseSlider.min),
-    Math.min(sliderValue, Number(elements.raiseSlider.max))
-  );
-
-  elements.raiseSlider.value = sliderValue;
-  elements.raiseValue.textContent = formatMoney(sliderValue);
 
   if (actionLocked) {
     [
@@ -533,6 +595,10 @@ function renderActions(state) {
       elements.raiseBtn,
       elements.allInBtn
     ].forEach(button => setButtonState(button, false));
+
+    if (elements.raiseSlider) {
+      elements.raiseSlider.disabled = true;
+    }
   }
 }
 
@@ -542,6 +608,8 @@ function renderActions(state) {
    ========================================================= */
 
 function renderTableMessage(state) {
+  if (!elements.tableMessage) return;
+
   if (!state.handActive) {
     elements.tableMessage.textContent = "Aguardando próxima mão";
     return;
@@ -555,6 +623,77 @@ function renderTableMessage(state) {
   }
 
   elements.tableMessage.textContent = street;
+}
+
+
+/* =========================================================
+   HAND HISTORY
+   ========================================================= */
+
+function getHistoryDescription(item, players) {
+  const player = players[item.player];
+  const name = player?.name || "Jogador";
+
+  const amount = formatMoney(item.amount);
+
+  const descriptions = {
+    blind: `${name} pagou blind: ${amount}`,
+    fold: `${name} desistiu`,
+    check: `${name} deu check`,
+    call: `${name} pagou ${amount}`,
+    raise: `${name} aumentou ${amount}`,
+    allin: `${name} anunciou ALL-IN`,
+    "new-hand": `Nova rodada #${item.round}`,
+    "round-end": "Rodada finalizada"
+  };
+
+  if (item.type === "street") {
+    const streetNames = {
+      flop: "Flop",
+      turn: "Turn",
+      river: "River"
+    };
+
+    return streetNames[item.street] || item.street;
+  }
+
+  return descriptions[item.type] || `${name}: ${item.type}`;
+}
+
+
+function renderHistory(state) {
+  if (!elements.historyList) return;
+
+  const history = Array.isArray(state.history)
+    ? state.history
+    : [];
+
+  if (!history.length) {
+    elements.historyList.innerHTML = `
+      <div class="history-empty">
+        <span class="history-empty-icon">◷</span>
+        <p>As ações da partida aparecerão aqui.</p>
+      </div>
+    `;
+
+    return;
+  }
+
+  elements.historyList.innerHTML = "";
+
+  history.slice(-30).reverse().forEach(item => {
+    const entry = document.createElement("div");
+    entry.className = "history-entry";
+
+    const description = document.createElement("span");
+    description.textContent = getHistoryDescription(
+      item,
+      state.players
+    );
+
+    entry.appendChild(description);
+    elements.historyList.appendChild(entry);
+  });
 }
 
 
@@ -573,10 +712,11 @@ function renderState(state) {
   renderHumanHand(state);
   renderActions(state);
   renderTableMessage(state);
+  renderHistory(state);
 
   if (!state.handActive && state.winners?.length) {
     showRoundResult(state);
-  } else {
+  } else if (elements.resultBanner) {
     elements.resultBanner.hidden = true;
   }
 
@@ -597,17 +737,18 @@ function stopTimer() {
 
 
 function updateTimerDisplay() {
-  elements.timerText.textContent = `${remainingTime}s`;
+  if (elements.timerText) {
+    elements.timerText.textContent = `${remainingTime}s`;
+  }
 
   const percentage =
     (remainingTime / CONFIG.decisionTime) * 100;
 
-  elements.timerBar.style.width = `${percentage}%`;
+  if (elements.timerBar) {
+    elements.timerBar.style.width = `${percentage}%`;
 
-  if (remainingTime <= 7) {
-    elements.timerBar.style.background = "#D95757";
-  } else {
-    elements.timerBar.style.background = "#14B8A6";
+    elements.timerBar.style.background =
+      remainingTime <= 7 ? "#D95757" : "#14B8A6";
   }
 }
 
@@ -620,6 +761,7 @@ function startTimer() {
 
   timerInterval = setInterval(() => {
     remainingTime--;
+
     updateTimerDisplay();
 
     if (remainingTime <= 0) {
@@ -649,12 +791,22 @@ function updateTimerForTurn(state) {
 
   const isHumanTurn =
     state.handActive &&
-    currentIndex === humanIndex;
+    currentIndex === humanIndex &&
+    !state.players[humanIndex]?.folded &&
+    !state.players[humanIndex]?.allIn &&
+    state.canAct !== false;
 
   if (!isHumanTurn) {
     stopTimer();
-    elements.timerText.textContent = "--";
-    elements.timerBar.style.width = "0%";
+
+    if (elements.timerText) {
+      elements.timerText.textContent = "--";
+    }
+
+    if (elements.timerBar) {
+      elements.timerBar.style.width = "0%";
+    }
+
     return;
   }
 
@@ -695,19 +847,24 @@ async function executeAction(action, amount = 0) {
   ].forEach(button => setButtonState(button, false));
 
   try {
-    await engine.playerAction(action, amount);
+    const success = await engine.playerAction(action, amount);
 
-    playSound("chip");
+    if (success) {
+      playSound("chip");
+    } else {
+      showToast("Ação indisponível nesta situação.");
+    }
 
   } catch (error) {
     console.error("Erro ao executar ação:", error);
     showToast("Não foi possível executar essa ação.");
+
   } finally {
     actionLocked = false;
 
-    const updatedState = engine.getState();
-
-    renderState(updatedState);
+    if (engine) {
+      renderState(engine.getState());
+    }
   }
 }
 
@@ -717,6 +874,8 @@ async function executeAction(action, amount = 0) {
    ========================================================= */
 
 function updateRaiseValue() {
+  if (!elements.raiseSlider || !elements.raiseValue) return;
+
   const value = Number(elements.raiseSlider.value);
 
   elements.raiseValue.textContent = formatMoney(value);
@@ -724,7 +883,7 @@ function updateRaiseValue() {
 
 
 function setRaisePreset(type) {
-  if (!currentState) return;
+  if (!currentState || !elements.raiseSlider) return;
 
   const human = getHumanPlayer(currentState);
 
@@ -743,11 +902,17 @@ function setRaisePreset(type) {
       break;
 
     case "half":
-      value = Math.max(minimum, currentState.currentBet + Math.ceil(pot / 2));
+      value = Math.max(
+        minimum,
+        currentState.currentBet + Math.ceil(pot / 2)
+      );
       break;
 
     case "pot":
-      value = Math.max(minimum, currentState.currentBet + pot);
+      value = Math.max(
+        minimum,
+        currentState.currentBet + pot
+      );
       break;
 
     case "max":
@@ -758,64 +923,81 @@ function setRaisePreset(type) {
   value = Math.max(minimum, Math.min(value, maximum));
 
   elements.raiseSlider.value = value;
+
   updateRaiseValue();
 }
 
 
 /* =========================================================
-   RESULT
+   ROUND RESULT
    ========================================================= */
 
-function showRoundResult(state) {
-  if (!state.winners || state.winners.length === 0) return;
+function getWinnerPlayers(state) {
+  if (!Array.isArray(state.winners)) return [];
 
-  const winners = state.winners.map(winner => {
-    if (typeof winner === "number") {
-      return state.players[winner];
-    }
+  return state.winners.map(winner => {
+    const playerId = Number(winner.player);
 
-    if (winner?.id !== undefined) {
-      return state.players.find(player => player.id === winner.id) || winner;
-    }
+    const player = state.players.find(
+      item => Number(item.id) === playerId
+    );
 
-    return winner;
+    if (!player) return null;
+
+    return {
+      ...player,
+      resultName: winner.hand || player.handResult?.name || "",
+      amountWon: winner.amount || 0
+    };
   }).filter(Boolean);
+}
 
-  const winnerNames = winners.map(winner => winner.name || "Jogador");
 
-  const humanWon = winners.some(winner =>
-    winner.isHuman ||
-    winner.name === CONFIG.humanName
+function showRoundResult(state) {
+  if (!state.winners?.length || !elements.resultBanner) return;
+
+  if (resultShownForRound === state.roundNumber) return;
+
+  resultShownForRound = state.roundNumber;
+
+  const winners = getWinnerPlayers(state);
+
+  if (!winners.length) return;
+
+  const humanIndex = getHumanIndex(state);
+
+  const humanWon = winners.some(
+    winner => Number(winner.id) === humanIndex
   );
 
-  elements.resultTitle.textContent = humanWon
-    ? "Você venceu!"
-    : winners.length > 1
-      ? "Empate na mesa"
-      : `${winnerNames[0]} venceu`;
+  const winnerNames = winners.map(
+    winner => winner.name || "Jogador"
+  );
+
+  if (elements.resultTitle) {
+    elements.resultTitle.textContent = humanWon
+      ? "Você venceu!"
+      : winners.length > 1
+        ? "Empate na mesa"
+        : `${winnerNames[0]} venceu`;
+  }
 
   const descriptions = winners.map(winner => {
-    const handName =
-      winner.handResult?.name ||
-      winner.handResult?.label ||
-      winner.handResult?.handName ||
-      "";
+    const handName = winner.resultName;
 
     return handName
-      ? `${winner.name}: ${handName}`
-      : winner.name;
+      ? `${winner.name}: ${handName} (+${formatMoney(winner.amountWon)})`
+      : `${winner.name} (+${formatMoney(winner.amountWon)})`;
   });
 
-  elements.resultDetail.textContent =
-    `${descriptions.join(" · ")}. Pote: ${formatMoney(state.pot)} fichas.`;
+  if (elements.resultDetail) {
+    elements.resultDetail.textContent =
+      `${descriptions.join(" · ")}. Pote: ${formatMoney(state.pot)} fichas.`;
+  }
 
   elements.resultBanner.hidden = false;
 
-  if (humanWon) {
-    playSound("win");
-  } else {
-    playSound("lose");
-  }
+  playSound(humanWon ? "win" : "lose");
 }
 
 
@@ -824,24 +1006,33 @@ function showRoundResult(state) {
    ========================================================= */
 
 function openMenu() {
-  elements.menuOverlay.hidden = false;
+  if (elements.menuOverlay) {
+    elements.menuOverlay.hidden = false;
+  }
 }
 
 
 function closeMenu() {
-  elements.menuOverlay.hidden = true;
+  if (elements.menuOverlay) {
+    elements.menuOverlay.hidden = true;
+  }
 }
 
 
 function restartGame() {
+  if (!engine) return;
+
   closeMenu();
 
-  elements.resultBanner.hidden = true;
+  if (elements.resultBanner) {
+    elements.resultBanner.hidden = true;
+  }
 
   stopTimer();
 
   actionLocked = false;
   previousTurn = null;
+  resultShownForRound = -1;
 
   engine.restart();
 
@@ -868,6 +1059,17 @@ function playSound(name) {
 }
 
 
+function initializeAudio() {
+  if (!pokerAudio) return;
+
+  try {
+    pokerAudio.init();
+  } catch (error) {
+    console.warn("Não foi possível inicializar o áudio:", error);
+  }
+}
+
+
 function toggleSound() {
   soundEnabled = !soundEnabled;
 
@@ -875,19 +1077,18 @@ function toggleSound() {
     pokerAudio.setEnabled(soundEnabled);
   }
 
-  elements.soundBtn.innerHTML = soundEnabled ? "♫" : "♪";
-  elements.soundBtn.setAttribute(
-    "aria-label",
-    soundEnabled ? "Desativar som" : "Ativar som"
-  );
+  if (elements.soundBtn) {
+    elements.soundBtn.textContent = soundEnabled ? "♫" : "♪";
+
+    elements.soundBtn.setAttribute(
+      "aria-label",
+      soundEnabled ? "Desativar som" : "Ativar som"
+    );
+  }
 
   if (soundEnabled) {
-    try {
-      pokerAudio.init();
-      pokerAudio.play("click");
-    } catch (error) {
-      console.warn(error);
-    }
+    initializeAudio();
+    playSound("click");
   }
 }
 
@@ -897,6 +1098,8 @@ function toggleSound() {
    ========================================================= */
 
 function showToast(message) {
+  if (!elements.toast) return;
+
   elements.toast.textContent = message;
   elements.toast.classList.add("visible");
 
@@ -909,64 +1112,52 @@ function showToast(message) {
 
 
 /* =========================================================
-   HTML ESCAPING
-   ========================================================= */
-
-function escapeHTML(value) {
-  return String(value)
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#039;");
-}
-
-
-/* =========================================================
    EVENT LISTENERS
    ========================================================= */
 
 function setupControls() {
+  elements.menuBtn?.addEventListener("click", openMenu);
 
-  elements.menuBtn.addEventListener("click", openMenu);
+  elements.closeMenu?.addEventListener("click", closeMenu);
 
-  elements.closeMenu.addEventListener("click", closeMenu);
+  elements.closeMenuBottom?.addEventListener("click", closeMenu);
 
-  elements.closeMenuBottom.addEventListener("click", closeMenu);
+  elements.restartBtn?.addEventListener("click", restartGame);
 
-  elements.restartBtn.addEventListener("click", restartGame);
-
-  elements.soundBtn.addEventListener("click", toggleSound);
+  elements.soundBtn?.addEventListener("click", toggleSound);
 
 
-  elements.foldBtn.addEventListener("click", () => {
+  elements.foldBtn?.addEventListener("click", () => {
     executeAction("fold");
   });
 
 
-  elements.checkBtn.addEventListener("click", () => {
+  elements.checkBtn?.addEventListener("click", () => {
     executeAction("check");
   });
 
 
-  elements.callBtn.addEventListener("click", () => {
+  elements.callBtn?.addEventListener("click", () => {
     executeAction("call");
   });
 
 
-  elements.raiseBtn.addEventListener("click", () => {
-    const amount = Number(elements.raiseSlider.value);
+  elements.raiseBtn?.addEventListener("click", () => {
+    const amount = Number(elements.raiseSlider?.value || 0);
 
     executeAction("raise", amount);
   });
 
 
-  elements.allInBtn.addEventListener("click", () => {
+  elements.allInBtn?.addEventListener("click", () => {
     executeAction("allin");
   });
 
 
-  elements.raiseSlider.addEventListener("input", updateRaiseValue);
+  elements.raiseSlider?.addEventListener(
+    "input",
+    updateRaiseValue
+  );
 
 
   document.querySelectorAll("[data-raise]").forEach(button => {
@@ -976,8 +1167,12 @@ function setupControls() {
   });
 
 
-  elements.nextHandBtn.addEventListener("click", () => {
-    elements.resultBanner.hidden = true;
+  elements.nextHandBtn?.addEventListener("click", () => {
+    if (!engine) return;
+
+    if (elements.resultBanner) {
+      elements.resultBanner.hidden = true;
+    }
 
     stopTimer();
 
@@ -985,12 +1180,10 @@ function setupControls() {
     previousTurn = null;
 
     engine.nextHand();
-
-    renderState(engine.getState());
   });
 
 
-  elements.menuOverlay.addEventListener("click", event => {
+  elements.menuOverlay?.addEventListener("click", event => {
     if (event.target === elements.menuOverlay) {
       closeMenu();
     }
@@ -1003,6 +1196,13 @@ function setupControls() {
     }
   });
 
+
+  // Inicializa o áudio após a primeira interação do usuário.
+  document.addEventListener(
+    "pointerdown",
+    initializeAudio,
+    { once: true }
+  );
 }
 
 
@@ -1011,7 +1211,6 @@ function setupControls() {
    ========================================================= */
 
 function initializeEngine() {
-
   engine = new PokerEngine({
     startingStack: CONFIG.startingStack,
     smallBlind: CONFIG.smallBlind,
@@ -1020,21 +1219,40 @@ function initializeEngine() {
     humanName: CONFIG.humanName
   });
 
+
   engine.onUpdate(state => {
     renderState(state || engine.getState());
   });
 
-  engine.onAction(() => {
+
+  engine.onAction(action => {
     const state = engine.getState();
 
     renderState(state);
 
-    playSound("chip");
+    if (
+      action?.type === "call" ||
+      action?.type === "raise" ||
+      action?.type === "allin" ||
+      action?.type === "blind"
+    ) {
+      playSound("chip");
+    }
+
+    if (action?.type === "street") {
+      playSound("card");
+    }
+
+    if (action?.type === "new-hand") {
+      playSound("shuffle");
+    }
   });
 
-  engine.onRoundEnd(state => {
-    renderState(state || engine.getState());
+
+  engine.onRoundEnd(() => {
+    renderState(engine.getState());
   });
+
 
   renderState(engine.getState());
 
@@ -1047,7 +1265,6 @@ function initializeEngine() {
    ========================================================= */
 
 function boot() {
-
   console.log("Royal Flush — inicializando...");
 
   setupControls();
