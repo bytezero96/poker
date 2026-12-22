@@ -1462,3 +1462,406 @@ input:focus-visible {
 .player-seat.active {
   animation: activePulse 2s infinite;
 }
+
+/* =========================================================
+   ROYAL FLUSH — VISUAL UPGRADE 01
+   Premium Casino / Realistic 2D Poker Room
+   ========================================================= */
+
+:root {
+  --bg: #080a0b;
+  --surface: #111719;
+  --felt: #174936;
+  --felt-light: #205b43;
+  --felt-dark: #0c2d21;
+  --gold: #c6a15b;
+  --gold-light: #ead39b;
+  --accent: #b99a61;
+  --text: #f5f0e7;
+  --muted: #a39c8e;
+  --shadow: 0 24px 70px rgba(0,0,0,.58);
+}
+
+/* AMBIENTE */
+
+html,
+body {
+  background: #080a0b;
+}
+
+body {
+  background:
+    radial-gradient(ellipse at 50% 38%, rgba(91,65,35,.16), transparent 48%),
+    radial-gradient(ellipse at 50% 100%, rgba(23,73,54,.12), transparent 55%),
+    linear-gradient(180deg,#101313 0%,#080a0b 75%);
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: .22;
+  background:
+    radial-gradient(circle at 12% 18%, rgba(225,176,99,.18), transparent 2px),
+    radial-gradient(circle at 85% 24%, rgba(225,176,99,.12), transparent 3px),
+    radial-gradient(circle at 76% 76%, rgba(225,176,99,.10), transparent 2px);
+}
+
+#game {
+  position: relative;
+  isolation: isolate;
+}
+
+/* CABEÇALHO */
+
+.topbar {
+  background: linear-gradient(180deg,rgba(13,17,17,.98),rgba(8,11,11,.94));
+  border-bottom: 1px solid rgba(198,161,91,.17);
+  box-shadow: 0 8px 30px rgba(0,0,0,.22);
+}
+
+.brand-mark {
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%,#3a3427,#171914 72%);
+  border: 1px solid rgba(218,185,119,.75);
+  box-shadow:
+    inset 0 1px 4px rgba(255,255,255,.12),
+    0 2px 12px rgba(0,0,0,.4);
+}
+
+/* MESA — MADEIRA E ACABAMENTO */
+
+.table-area {
+  perspective: 1200px;
+}
+
+.poker-table {
+  border: 12px solid #33251a;
+  background:
+    linear-gradient(135deg,#725235 0%,#39291d 17%,#17110d 48%,#39291d 82%,#725235 100%);
+  box-shadow:
+    0 0 0 2px #100d0a,
+    0 0 0 4px rgba(198,161,91,.42),
+    0 18px 25px rgba(0,0,0,.48),
+    0 42px 90px rgba(0,0,0,.66),
+    inset 0 3px 5px rgba(255,235,192,.2),
+    inset 0 -8px 15px rgba(0,0,0,.75);
+}
+
+.poker-table::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+  pointer-events: none;
+  background:
+    linear-gradient(115deg,rgba(255,255,255,.13),transparent 20% 75%,rgba(0,0,0,.3));
+  z-index: 1;
+}
+
+.table-outer-ring {
+  inset: 10px;
+  border: 2px solid rgba(224,190,126,.46);
+  box-shadow: inset 0 0 8px rgba(0,0,0,.25);
+}
+
+.table-inner-ring {
+  inset: 23px;
+  border: 1px solid rgba(239,218,174,.2);
+}
+
+.table-felt {
+  inset: 26px;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 40%,rgba(75,130,91,.24),transparent 62%),
+    repeating-linear-gradient(92deg,rgba(255,255,255,.012) 0 1px,transparent 1px 3px),
+    repeating-linear-gradient(2deg,rgba(0,0,0,.025) 0 1px,transparent 1px 4px),
+    linear-gradient(145deg,#205a41 0%,#174532 48%,#103526 100%);
+  box-shadow:
+    inset 0 0 45px rgba(0,0,0,.3),
+    inset 0 12px 22px rgba(255,255,255,.045),
+    inset 0 -18px 35px rgba(0,0,0,.28);
+}
+
+.table-felt::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background:
+    radial-gradient(ellipse at 50% 0%,rgba(255,255,255,.08),transparent 55%),
+    linear-gradient(180deg,transparent 55%,rgba(0,0,0,.12));
+}
+
+/* CENTRO DA MESA */
+
+.table-brand {
+  color: rgba(229,202,138,.42);
+  letter-spacing: 5px;
+  text-shadow: 0 2px 5px rgba(0,0,0,.5);
+}
+
+.table-brand-line {
+  background: linear-gradient(90deg,transparent,rgba(229,202,138,.5),transparent);
+}
+
+.community-label {
+  color: rgba(245,239,224,.64);
+  letter-spacing: 2.5px;
+}
+
+.pot-center {
+  background: linear-gradient(180deg,rgba(7,18,13,.82),rgba(4,12,9,.76));
+  border: 1px solid rgba(222,190,125,.32);
+  box-shadow:
+    0 5px 16px rgba(0,0,0,.25),
+    inset 0 1px rgba(255,255,255,.06);
+}
+
+.pot-center-info strong {
+  color: #f0d59b;
+  text-shadow: 0 1px 5px rgba(0,0,0,.45);
+}
+
+/* CARTAS — ACABAMENTO FÍSICO */
+
+.playing-card {
+  border-radius: 7px;
+  border: 1px solid #d7d2c6;
+  background:
+    linear-gradient(135deg,#fffefa 0%,#f7f4eb 55%,#e8e3d7 100%);
+  box-shadow:
+    0 2px 2px rgba(0,0,0,.2),
+    0 5px 9px rgba(0,0,0,.24),
+    0 12px 18px rgba(0,0,0,.18),
+    inset 0 0 0 1px rgba(255,255,255,.85);
+}
+
+.playing-card::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border: 1px solid rgba(0,0,0,.045);
+  border-radius: 4px;
+  pointer-events: none;
+}
+
+.playing-card.red {
+  color: #b52d35;
+}
+
+.playing-card.black {
+  color: #202a2a;
+}
+
+.playing-card .card-rank {
+  font-family: Georgia,serif;
+  font-weight: 700;
+}
+
+.playing-card .card-suit {
+  text-shadow: 0 1px 1px rgba(0,0,0,.08);
+}
+
+.card-placeholder {
+  background:
+    repeating-linear-gradient(45deg,#153b2e 0 4px,#1d503d 4px 8px);
+  border: 2px solid #d5bd87;
+  box-shadow:
+    0 3px 7px rgba(0,0,0,.4),
+    inset 0 0 0 2px rgba(255,255,255,.08);
+}
+
+.card-placeholder::after {
+  border: 1px solid rgba(229,202,138,.7);
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 2px rgba(229,202,138,.12);
+  text-shadow: 0 1px 4px rgba(0,0,0,.5);
+}
+
+/* ASSENTOS DOS JOGADORES */
+
+.player-seat {
+  min-height: 82px;
+  padding: 9px 11px;
+  gap: 5px;
+  border-radius: 9px;
+  background:
+    linear-gradient(145deg,rgba(29,34,32,.97),rgba(10,14,13,.97));
+  border: 1px solid rgba(218,190,137,.2);
+  box-shadow:
+    0 8px 20px rgba(0,0,0,.4),
+    inset 0 1px rgba(255,255,255,.055);
+  backdrop-filter: blur(8px);
+}
+
+.player-seat.active {
+  border-color: rgba(225,193,126,.8);
+  box-shadow:
+    0 0 0 1px rgba(225,193,126,.2),
+    0 0 22px rgba(225,193,126,.15),
+    0 8px 20px rgba(0,0,0,.4);
+}
+
+.player-seat.human-seat {
+  border-color: rgba(198,161,91,.55);
+}
+
+.player-seat.folded {
+  filter: grayscale(.65);
+  opacity: .45;
+}
+
+.player-avatar {
+  background: radial-gradient(circle at 35% 25%,#5a5140,#201d18 72%);
+  border: 1px solid rgba(225,193,126,.58);
+  color: #ead39b;
+  box-shadow:
+    inset 0 1px 3px rgba(255,255,255,.15),
+    0 2px 5px rgba(0,0,0,.4);
+}
+
+.player-name {
+  color: #f0e9dc;
+  letter-spacing: .15px;
+}
+
+.player-stack {
+  color: #e4c98d;
+  font-variant-numeric: tabular-nums;
+}
+
+.player-status {
+  color: #aaa18f;
+}
+
+/* MÃO DO JOGADOR */
+
+.player-hand-section {
+  background:
+    linear-gradient(145deg,rgba(25,30,27,.96),rgba(11,15,14,.96));
+  border: 1px solid rgba(198,161,91,.22);
+  border-radius: 10px;
+  box-shadow:
+    0 12px 30px rgba(0,0,0,.28),
+    inset 0 1px rgba(255,255,255,.045);
+}
+
+.player-hand-header h2 {
+  color: #f0e8d9;
+}
+
+.human-cards .playing-card {
+  box-shadow:
+    0 4px 7px rgba(0,0,0,.3),
+    0 10px 20px rgba(0,0,0,.2),
+    inset 0 0 0 1px rgba(255,255,255,.8);
+}
+
+/* CONTROLES */
+
+.action-panel {
+  background:
+    linear-gradient(145deg,#1a211e,#101614);
+  border: 1px solid rgba(198,161,91,.18);
+  border-radius: 10px;
+  box-shadow:
+    0 16px 38px rgba(0,0,0,.35),
+    inset 0 1px rgba(255,255,255,.045);
+}
+
+.action-button {
+  border-radius: 5px;
+  background: linear-gradient(180deg,#303a35,#202923);
+  border-color: rgba(255,255,255,.1);
+}
+
+.fold-button {
+  background: linear-gradient(180deg,#572e2b,#3b201f);
+  border-color: rgba(190,100,89,.35);
+  color: #f0b2a8;
+}
+
+.call-button {
+  background: linear-gradient(180deg,#24594a,#173d32);
+  border-color: rgba(102,178,146,.3);
+  color: #d0eadc;
+}
+
+.raise-button {
+  background: linear-gradient(180deg,#e1c58b,#b38b4d);
+  color: #20180d;
+  box-shadow: 0 3px 10px rgba(0,0,0,.2);
+}
+
+.allin-button {
+  background: linear-gradient(180deg,#9b4542,#6d2928);
+  color: #fff4ed;
+}
+
+/* MENU E RESULTADO */
+
+.result-content,
+.menu-panel {
+  background:
+    linear-gradient(145deg,#202722,#101613);
+  border-color: rgba(198,161,91,.35);
+  box-shadow: 0 25px 80px rgba(0,0,0,.65);
+}
+
+.next-hand-button,
+.restart-menu-button {
+  background: linear-gradient(180deg,#e2c58b,#b38b4d);
+  color: #21190e;
+}
+
+/* ANIMAÇÕES MAIS DISCRETAS */
+
+.player-seat.active {
+  animation: activePulse 2.8s ease-in-out infinite;
+}
+
+@keyframes activePulse {
+  0%,100% {
+    box-shadow:
+      0 0 0 1px rgba(198,161,91,.18),
+      0 8px 20px rgba(0,0,0,.4);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1px rgba(198,161,91,.45),
+      0 0 20px rgba(198,161,91,.13),
+      0 8px 20px rgba(0,0,0,.4);
+  }
+}
+
+/* RESPONSIVIDADE */
+
+@media (max-width: 900px) {
+  .poker-table {
+    border-width: 8px;
+  }
+}
+
+@media (max-width: 600px) {
+  .poker-table {
+    border-width: 6px;
+  }
+
+  .table-felt {
+    inset: 16px;
+  }
+
+  .player-seat {
+    padding: 5px 3px;
+    min-height: 60px;
+  }
+
+  .player-hand-section {
+    background: linear-gradient(145deg,#1a211e,#101614);
+  }
+}
