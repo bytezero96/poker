@@ -6,10 +6,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#080D12">
 
-  <title>Royal Flush — Texas Hold'em</title>
+  <title>Royal Flush — Private Poker Room</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="./styles.css">
@@ -17,101 +18,213 @@
 
 <body>
 
-  <main id="game">
+<main id="game">
 
-    <!-- HEADER -->
-    <header class="topbar">
+  <!-- BACKGROUND -->
+  <div class="ambient-background" aria-hidden="true">
+    <div class="ambient-light ambient-light-one"></div>
+    <div class="ambient-light ambient-light-two"></div>
+    <div class="ambient-vignette"></div>
+  </div>
 
-      <div class="topbar-left">
-        <button class="icon-button" id="menuBtn" aria-label="Abrir menu">
-          <span>☰</span>
-        </button>
+  <!-- HEADER -->
+  <header class="topbar">
 
-        <div class="brand">
-          <div class="brand-mark">RF</div>
-          <div class="brand-copy">
-            <strong>ROYAL FLUSH</strong>
-            <small>PRIVATE POKER ROOM</small>
-          </div>
+    <div class="topbar-left">
+
+      <button class="icon-button" id="menuBtn" aria-label="Abrir menu">
+        <span>☰</span>
+      </button>
+
+      <div class="brand">
+        <div class="brand-mark">RF</div>
+
+        <div class="brand-copy">
+          <strong>ROYAL FLUSH</strong>
+          <small>PRIVATE POKER ROOM</small>
         </div>
       </div>
 
-      <div class="table-information">
-        <span class="table-number">TABLE #04</span>
-        <span class="table-divider"></span>
-        <span id="streetLabel">AGUARDANDO</span>
+    </div>
+
+    <div class="table-information">
+
+      <div class="table-live-indicator"></div>
+
+      <div class="table-number">TABLE #04</div>
+
+      <div class="table-divider"></div>
+
+      <span id="streetLabel">AGUARDANDO</span>
+
+    </div>
+
+    <div class="topbar-right">
+
+      <div class="header-pot">
+
+        <span class="pot-caption">POTE ATUAL</span>
+
+        <strong id="potValue">0</strong>
+
       </div>
 
-      <div class="topbar-right">
-        <div class="header-pot">
-          <span class="pot-caption">POTE</span>
-          <strong id="potValue">0</strong>
-        </div>
+      <button
+        class="icon-button sound-button"
+        id="soundBtn"
+        aria-label="Desativar som"
+      >
+        ♫
+      </button>
 
-        <button class="icon-button sound-button" id="soundBtn" aria-label="Ativar ou desativar som">
-          <span>♫</span>
-        </button>
-      </div>
+    </div>
 
-    </header>
+  </header>
 
 
-    <!-- GAME CONTENT -->
+  <!-- MAIN CONTENT -->
+  <div class="main-layout">
+
+    <!-- GAME AREA -->
     <section class="game-content">
 
-      <div class="table-area">
+      <!-- TABLE STAGE -->
+      <div class="table-stage">
 
-        <!-- TABLE -->
-        <div class="poker-table">
+        <div class="table-stage-top">
 
-          <div class="table-outer-ring"></div>
-          <div class="table-inner-ring"></div>
-          <div class="table-felt"></div>
+          <div class="table-meta">
 
-          <div class="table-center">
+            <span class="section-eyebrow">CASH GAME</span>
 
-            <div class="table-brand">
-              <span class="table-brand-line"></span>
-              <span>ROYAL FLUSH</span>
-              <span class="table-brand-line"></span>
+            <strong>Texas Hold'em</strong>
+
+            <span class="table-meta-separator">/</span>
+
+            <span>No-Limit</span>
+
+          </div>
+
+          <div class="blind-information">
+
+            <div class="blind-item">
+              <span>SMALL BLIND</span>
+              <strong>50</strong>
             </div>
 
-            <div class="community-area">
+            <div class="blind-divider"></div>
 
-              <div class="community-label">COMMUNITY CARDS</div>
-
-              <div class="community-cards" id="communityCards">
-                <div class="playing-card card-placeholder"></div>
-                <div class="playing-card card-placeholder"></div>
-                <div class="playing-card card-placeholder"></div>
-                <div class="playing-card card-placeholder"></div>
-                <div class="playing-card card-placeholder"></div>
-              </div>
-
-            </div>
-
-            <div class="pot-center">
-
-              <div class="pot-icon">◆</div>
-
-              <div class="pot-center-info">
-                <span>POTE ATUAL</span>
-                <strong id="potCenterValue">0</strong>
-              </div>
-
-            </div>
-
-            <div id="tableMessage" class="table-message">
-              Preparando a mesa...
+            <div class="blind-item">
+              <span>BIG BLIND</span>
+              <strong>100</strong>
             </div>
 
           </div>
 
-          <!-- PLAYER SEATS -->
-          <div class="player-layer" id="playerLayer">
+        </div>
 
-            <!-- Os seis lugares serão renderizados pelo JavaScript -->
 
+        <!-- POKER TABLE -->
+        <div class="table-container">
+
+          <div class="poker-table">
+
+            <div class="table-outer-ring"></div>
+            <div class="table-wood-ring"></div>
+            <div class="table-metal-ring"></div>
+            <div class="table-inner-ring"></div>
+            <div class="table-felt"></div>
+
+            <!-- TABLE DETAILS -->
+            <div class="table-decoration">
+
+              <div class="table-decoration-line"></div>
+
+              <div class="table-decoration-brand">
+                <span class="table-brand-symbol">♠</span>
+                <span>ROYAL FLUSH</span>
+                <small>EST. 2026</small>
+              </div>
+
+              <div class="table-decoration-line"></div>
+
+            </div>
+
+
+            <!-- CENTER GAME INFORMATION -->
+            <div class="table-center">
+
+              <div class="community-area">
+
+                <div class="community-label">
+                  <span class="community-label-line"></span>
+                  COMMUNITY CARDS
+                  <span class="community-label-line"></span>
+                </div>
+
+                <div class="community-cards" id="communityCards">
+
+                  <div class="playing-card card-placeholder"></div>
+                  <div class="playing-card card-placeholder"></div>
+                  <div class="playing-card card-placeholder"></div>
+                  <div class="playing-card card-placeholder"></div>
+                  <div class="playing-card card-placeholder"></div>
+
+                </div>
+
+              </div>
+
+
+              <div class="pot-center">
+
+                <div class="pot-icon">◆</div>
+
+                <div class="pot-center-info">
+
+                  <span>POTE DA MESA</span>
+
+                  <strong id="potCenterValue">0</strong>
+
+                </div>
+
+                <span class="pot-currency">FICHAS</span>
+
+              </div>
+
+
+              <div id="tableMessage" class="table-message">
+                Preparando a mesa...
+              </div>
+
+            </div>
+
+
+            <!-- PLAYER POSITIONS -->
+            <div class="player-layer" id="playerLayer">
+              <!-- Os seis jogadores são renderizados pelo main.js -->
+            </div>
+
+          </div>
+
+        </div>
+
+
+        <!-- TABLE FOOTER -->
+        <div class="table-stage-footer">
+
+          <div class="table-footer-item">
+            <span class="footer-status-dot"></span>
+            <span>MESA PRIVADA</span>
+          </div>
+
+          <div class="table-footer-item">
+            <span>JOGADORES</span>
+            <strong>06 / 06</strong>
+          </div>
+
+          <div class="table-footer-item">
+            <span>RODADA</span>
+            <strong id="roundNumber">01</strong>
           </div>
 
         </div>
@@ -119,21 +232,27 @@
       </div>
 
 
-      <!-- PLAYER AREA -->
+      <!-- PLAYER HAND -->
       <section class="player-area">
 
         <div class="player-hand-section">
 
           <div class="player-hand-header">
-            <div>
-              <span class="section-eyebrow">YOUR HAND</span>
+
+            <div class="player-hand-title">
+
+              <span class="section-eyebrow">PLAYER AREA</span>
+
               <h2>Sua mão</h2>
+
             </div>
 
             <span id="handStrength" class="hand-strength">
               Aguardando cartas
             </span>
+
           </div>
+
 
           <div class="human-cards" id="humanCards">
 
@@ -153,15 +272,24 @@
         <div class="action-top">
 
           <div class="turn-information">
+
             <span class="turn-indicator"></span>
+
             <span id="turnText">Aguardando sua vez</span>
+
           </div>
 
+
           <div class="timer-information">
-            <span id="timerText">25s</span>
+
+            <span class="timer-label">TEMPO PARA JOGAR</span>
+
+            <strong id="timerText">25s</strong>
+
             <div class="timer-track">
               <div class="timer-bar" id="timerBar"></div>
             </div>
+
           </div>
 
         </div>
@@ -169,19 +297,34 @@
 
         <div class="action-controls">
 
+          <!-- FOLD / CHECK / CALL -->
           <div class="primary-actions">
 
-            <button class="action-button fold-button" id="foldBtn" disabled>
+            <button
+              class="action-button fold-button"
+              id="foldBtn"
+              disabled
+            >
               <span class="action-icon">✕</span>
               <span>Desistir</span>
             </button>
 
-            <button class="action-button check-button" id="checkBtn" disabled>
+
+            <button
+              class="action-button check-button"
+              id="checkBtn"
+              disabled
+            >
               <span class="action-icon">✓</span>
               <span>Check</span>
             </button>
 
-            <button class="action-button call-button" id="callBtn" disabled>
+
+            <button
+              class="action-button call-button"
+              id="callBtn"
+              disabled
+            >
               <span class="action-icon">↗</span>
               <span id="callBtnText">Pagar</span>
             </button>
@@ -189,12 +332,17 @@
           </div>
 
 
+          <!-- RAISE CONTROL -->
           <div class="raise-section">
 
             <div class="raise-heading">
+
               <label for="raiseSlider">Aumentar aposta</label>
+
               <strong id="raiseValue">200</strong>
+
             </div>
+
 
             <input
               type="range"
@@ -206,24 +354,40 @@
               disabled
             >
 
+
             <div class="raise-presets">
+
               <button type="button" data-raise="min">MIN</button>
+
               <button type="button" data-raise="half">½ POTE</button>
+
               <button type="button" data-raise="pot">POTE</button>
+
               <button type="button" data-raise="max">MAX</button>
+
             </div>
 
           </div>
 
 
+          <!-- FINAL ACTIONS -->
           <div class="final-actions">
 
-            <button class="action-button raise-button" id="raiseBtn" disabled>
-              Aumentar
+            <button
+              class="action-button raise-button"
+              id="raiseBtn"
+              disabled
+            >
+              <span>Aumentar</span>
             </button>
 
-            <button class="action-button allin-button" id="allInBtn" disabled>
-              ALL-IN
+
+            <button
+              class="action-button allin-button"
+              id="allInBtn"
+              disabled
+            >
+              <span>ALL-IN</span>
             </button>
 
           </div>
@@ -256,100 +420,231 @@
     </section>
 
 
-    <!-- TOAST -->
-    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <!-- RIGHT SIDEBAR -->
+    <aside class="game-sidebar">
 
+      <!-- TABLE DETAILS -->
+      <section class="sidebar-panel">
 
-    <!-- MENU OVERLAY -->
-    <div class="menu-overlay" id="menuOverlay" hidden>
+        <div class="sidebar-panel-header">
 
-      <div class="menu-panel">
-
-        <div class="menu-header">
-
-          <div class="brand">
-            <div class="brand-mark">RF</div>
-
-            <div class="brand-copy">
-              <strong>ROYAL FLUSH</strong>
-              <small>PRIVATE POKER ROOM</small>
-            </div>
+          <div>
+            <span class="section-eyebrow">TABLE INFORMATION</span>
+            <h3>Informações</h3>
           </div>
 
-          <button class="icon-button" id="closeMenu" aria-label="Fechar menu">
-            ✕
-          </button>
+          <span class="sidebar-header-icon">♠</span>
 
         </div>
 
 
-        <div class="menu-content">
+        <div class="sidebar-information-list">
 
-          <span class="section-eyebrow">GAME SETTINGS</span>
-          <h2>Menu da mesa</h2>
-
-          <div class="menu-information">
-
-            <div class="menu-info-row">
-              <span>Modalidade</span>
-              <strong>Texas Hold'em</strong>
-            </div>
-
-            <div class="menu-info-row">
-              <span>Formato</span>
-              <strong>No-Limit</strong>
-            </div>
-
-            <div class="menu-info-row">
-              <span>Jogadores</span>
-              <strong>6 jogadores</strong>
-            </div>
-
-            <div class="menu-info-row">
-              <span>Small Blind</span>
-              <strong>50</strong>
-            </div>
-
-            <div class="menu-info-row">
-              <span>Big Blind</span>
-              <strong>100</strong>
-            </div>
-
-            <div class="menu-info-row">
-              <span>Stack inicial</span>
-              <strong>5.000</strong>
-            </div>
-
+          <div class="sidebar-information-row">
+            <span>Modalidade</span>
+            <strong>Texas Hold'em</strong>
           </div>
 
+          <div class="sidebar-information-row">
+            <span>Formato</span>
+            <strong>No-Limit</strong>
+          </div>
 
-          <div class="menu-actions">
+          <div class="sidebar-information-row">
+            <span>Small Blind</span>
+            <strong>50</strong>
+          </div>
 
-            <button class="menu-button restart-menu-button" id="restartBtn">
-              Reiniciar partida
-            </button>
+          <div class="sidebar-information-row">
+            <span>Big Blind</span>
+            <strong>100</strong>
+          </div>
 
-            <button class="menu-button close-menu-button" id="closeMenuBottom">
-              Voltar para a mesa
-            </button>
-
+          <div class="sidebar-information-row">
+            <span>Stack inicial</span>
+            <strong>5.000</strong>
           </div>
 
         </div>
 
-        <div class="menu-footer">
-          ROYAL FLUSH · TEXAS HOLD'EM
+      </section>
+
+
+      <!-- HAND HISTORY -->
+      <section class="sidebar-panel history-panel">
+
+        <div class="sidebar-panel-header">
+
+          <div>
+            <span class="section-eyebrow">GAME ACTIVITY</span>
+            <h3>Histórico da mesa</h3>
+          </div>
+
+          <span class="history-live-indicator">LIVE</span>
+
+        </div>
+
+        <div class="history-list" id="historyList">
+
+          <div class="history-empty">
+            <span class="history-empty-icon">◷</span>
+            <p>As ações da partida aparecerão aqui.</p>
+          </div>
+
+        </div>
+
+      </section>
+
+
+      <!-- PLAYER PROFILE -->
+      <section class="sidebar-panel profile-panel">
+
+        <div class="sidebar-panel-header">
+
+          <div>
+            <span class="section-eyebrow">YOUR PROFILE</span>
+            <h3>Seu saldo</h3>
+          </div>
+
+        </div>
+
+        <div class="profile-balance">
+
+          <span>STACK DISPONÍVEL</span>
+
+          <strong id="humanStackValue">5.000</strong>
+
+          <small>Fichas</small>
+
+        </div>
+
+      </section>
+
+
+      <div class="sidebar-footer">
+
+        <span class="sidebar-footer-mark">RF</span>
+
+        <div>
+          <strong>ROYAL FLUSH</strong>
+          <small>PRIVATE POKER ROOM</small>
         </div>
 
       </div>
 
+    </aside>
+
+  </div>
+
+
+  <!-- TOAST -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+
+  <!-- MENU OVERLAY -->
+  <div class="menu-overlay" id="menuOverlay" hidden>
+
+    <div class="menu-panel">
+
+      <div class="menu-header">
+
+        <div class="brand">
+
+          <div class="brand-mark">RF</div>
+
+          <div class="brand-copy">
+            <strong>ROYAL FLUSH</strong>
+            <small>PRIVATE POKER ROOM</small>
+          </div>
+
+        </div>
+
+        <button
+          class="icon-button"
+          id="closeMenu"
+          aria-label="Fechar menu"
+        >
+          ✕
+        </button>
+
+      </div>
+
+
+      <div class="menu-content">
+
+        <span class="section-eyebrow">GAME SETTINGS</span>
+
+        <h2>Menu da mesa</h2>
+
+
+        <div class="menu-information">
+
+          <div class="menu-info-row">
+            <span>Modalidade</span>
+            <strong>Texas Hold'em</strong>
+          </div>
+
+          <div class="menu-info-row">
+            <span>Formato</span>
+            <strong>No-Limit</strong>
+          </div>
+
+          <div class="menu-info-row">
+            <span>Jogadores</span>
+            <strong>6 jogadores</strong>
+          </div>
+
+          <div class="menu-info-row">
+            <span>Small Blind</span>
+            <strong>50</strong>
+          </div>
+
+          <div class="menu-info-row">
+            <span>Big Blind</span>
+            <strong>100</strong>
+          </div>
+
+          <div class="menu-info-row">
+            <span>Stack inicial</span>
+            <strong>5.000</strong>
+          </div>
+
+        </div>
+
+
+        <div class="menu-actions">
+
+          <button
+            class="menu-button restart-menu-button"
+            id="restartBtn"
+          >
+            Reiniciar partida
+          </button>
+
+          <button
+            class="menu-button close-menu-button"
+            id="closeMenuBottom"
+          >
+            Voltar para a mesa
+          </button>
+
+        </div>
+
+      </div>
+
+
+      <div class="menu-footer">
+        ROYAL FLUSH · TEXAS HOLD'EM
+      </div>
+
     </div>
 
-  </main>
+  </div>
+
+</main>
 
 
-  <!-- APPLICATION -->
-  <script type="module" src="./main.js"></script>
+<script type="module" src="./main.js"></script>
 
 </body>
 </html>
