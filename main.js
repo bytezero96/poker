@@ -1,822 +1,616 @@
 
-import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
+/* =========================================================
+   ROYAL FLUSH — MAIN CONTROLLER
+   Texas Hold'em 2D
+   HTML + CSS + JavaScript ES Modules
+   ========================================================= */
 
 import { PokerEngine } from "./pokerEngine.js";
 import { pokerAudio } from "./audio.js";
-import {
-  createScene,
-  createTable,
-  createCard,
-  createChip,
-  animateScene
-} from "./scene.js";
 
-// ======================================================
-// CONFIGURAÇÕES
-// ======================================================
+
+/* =========================================================
+   CONFIGURATION
+   ========================================================= */
 
 const CONFIG = {
   startingStack: 5000,
+  smallBlind: 50,
+  bigBlind: 100,
   decisionTime: 25,
-  animationSpeed: 1,
-  botNames: ["Alex Morgan", "Daniel Carter", "Sofia Bennett"],
-  suits: {
-    hearts: "♥",
-    diamonds: "♦",
-    clubs: "♣",
-    spades: "♠"
-  }
+
+  botNames: [
+    "Alex Morgan",
+    "Daniel Carter",
+    "Sofia Bennett",
+    "Lucas Bennett",
+    "Olivia Parker"
+  ],
+
+  humanName: "Você"
 };
+
+
+/* =========================================================
+   DOM
+   ========================================================= */
 
 const $ = (selector) => document.querySelector(selector);
 
 const elements = {
-  pot: $("#pot"),
-  street: $("#street"),
-  status: $("#status"),
-  timer: $("#timer"),
-  community: $("#community-cards"),
-  players: $("#players"),
-  playerCards: $("#player-cards"),
-  fold: $("#btn-fold"),
-  check: $("#btn-check"),
-  call: $("#btn-call"),
-  raise: $("#btn-raise"),
-  raiseValue: $("#raise-value"),
-  raiseAmount: $("#raise-amount"),
-  message: $("#game-message"),
-  start: $("#btn-start"),
-  restart: $("#btn-restart"),
-  sound: $("#btn-sound"),
-  balance: $("#player-balance"),
-  currentBet: $("#current-bet")
+  menuBtn: $("#menuBtn"),
+  soundBtn: $("#soundBtn"),
+
+  streetLabel: $("#streetLabel"),
+  potValue: $("#potValue"),
+  potCenterValue: $("#potCenterValue"),
+
+  playerLayer: $("#playerLayer"),
+  communityCards: $("#communityCards"),
+  humanCards: $("#humanCards"),
+  handStrength: $("#handStrength"),
+
+  tableMessage: $("#tableMessage"),
+
+  actionPanel: $("#actionPanel"),
+  turnText: $("#turnText"),
+  timerText: $("#timerText"),
+  timerBar: $("#timerBar"),
+
+  foldBtn: $("#foldBtn"),
+  checkBtn: $("#checkBtn"),
+  callBtn: $("#callBtn"),
+  callBtnText: $("#callBtnText"),
+
+  raiseSlider: $("#raiseSlider"),
+  raiseValue: $("#raiseValue"),
+  raiseBtn: $("#raiseBtn"),
+  allInBtn: $("#allInBtn"),
+
+  resultBanner: $("#resultBanner"),
+  resultTitle: $("#resultTitle"),
+  resultDetail: $("#resultDetail"),
+  nextHandBtn: $("#nextHandBtn"),
+
+  toast: $("#toast"),
+
+  menuOverlay: $("#menuOverlay"),
+  closeMenu: $("#closeMenu"),
+  closeMenuBottom: $("#closeMenuBottom"),
+  restartBtn: $("#restartBtn")
 };
 
-// ======================================================
-// ESTADO
-// ======================================================
+
+/* =========================================================
+   GAME STATE
+   ========================================================= */
 
 let engine = null;
-let scene = null;
-let camera = null;
-let renderer = null;
-let tableGroup = null;
+let currentState = null;
 
-let gameStarted = false;
 let timerInterval = null;
+let toastTimeout = null;
+
 let remainingTime = CONFIG.decisionTime;
-let lastState = null;
-let sceneObjects = [];
+let previousTurn = null;
+let actionLocked = false;
 
-let audioEnabled = true;
+let soundEnabled = true;
 
-// ======================================================
-// UTILITÁRIOS
-// ======================================================
+
+/* =========================================================
+   FORMATTERS
+   ========================================================= */
 
 function formatMoney(value) {
   return Number(value || 0).toLocaleString("pt-BR");
 }
 
-function getCardLabel(card) {
-  if (!card) return "";
 
-  const rank = card.rank;
-  const suit = card.suit;
-
-  const rankLabel = {
-    A: "A",
-    K: "K",
-    Q: "Q",
-    J: "J",
-    T: "10"
-  }[rank] || rank;
-
-  return `${rankLabel}${CONFIG.suits[suit] || suit}`;
-}
-
-function cardColor(card) {
-  return card.suit === "hearts" || card.suit === "diamonds"
-    ? "red"
-    : "black";
-}
-
-function setMessage(message) {
-  if (elements.message) {
-    elements.message.textContent = message;
-  }
-}
-
-function setButtonEnabled(button, enabled) {
-  if (!button) return;
-  button.disabled = !enabled;
-}
-
-function getPlayerById(state, id) {
-  return state.players.find((player) => player.id === id);
-}
-
-function getHuman(state) {
-  return state.players.find((player) => player.isHuman);
-}
-
-// ======================================================
-// INICIALIZAÇÃO THREE.JS
-// ======================================================
-
-function initializeScene() {
-  const canvas = $("#game-canvas");
-
-  if (!canvas) {
-    console.error("Canvas #game-canvas não encontrado.");
-    return false;
-  }
-
-  try {
-    renderer = new THREE.WebGLRenderer({
-      canvas,
-      antialias: true,
-      alpha: false,
-      powerPreference: "high-performance"
-    });
-
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setSize(canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight);
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
-
-    scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x080b12);
-    scene.fog = new THREE.FogExp2(0x080b12, 0.035);
-
-    camera = new THREE.PerspectiveCamera(
-      42,
-      canvas.clientWidth / canvas.clientHeight || window.innerWidth / window.innerHeight,
-      0.1,
-      100
-    );
-
-    camera.position.set(0, 7.2, 10.5);
-    camera.lookAt(0, 0, 0);
-
-    createEnvironment();
-    createPokerTable();
-
-    window.addEventListener("resize", resizeScene);
-
-    return true;
-  } catch (error) {
-    console.error("Erro ao inicializar Three.js:", error);
-    showWebGLFallback(error);
-    return false;
-  }
-}
-
-function createEnvironment() {
-  const ambient = new THREE.AmbientLight(0x9baac7, 1.15);
-  scene.add(ambient);
-
-  const ceilingLight = new THREE.SpotLight(
-    0xffe2b0,
-    220,
-    35,
-    Math.PI / 4,
-    0.65,
-    1
-  );
-
-  ceilingLight.position.set(0, 11, 1);
-  ceilingLight.castShadow = true;
-  ceilingLight.shadow.mapSize.set(2048, 2048);
-  scene.add(ceilingLight);
-
-  const blueLight = new THREE.PointLight(0x315b91, 35, 18);
-  blueLight.position.set(-7, 3, -4);
-  scene.add(blueLight);
-
-  const goldLight = new THREE.PointLight(0xc49b54, 28, 16);
-  goldLight.position.set(7, 3, 3);
-  scene.add(goldLight);
-
-  const floorGeometry = new THREE.PlaneGeometry(200, 200);
-  const floorMaterial = new THREE.MeshStandardMaterial({
-    color: 0x10141b,
-    roughness: 0.92,
-    metalness: 0.08
-  });
-
-  const floor = new THREE.Mesh(floorGeometry, floorMaterial);
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.y = -0.8;
-  floor.receiveShadow = true;
-  scene.add(floor);
-
-  const wallMaterial = new THREE.MeshStandardMaterial({
-    color: 0x111827,
-    roughness: 0.85,
-    metalness: 0.15
-  });
-
-  const backWall = new THREE.Mesh(
-    new THREE.BoxGeometry(30, 12, 0.4),
-    wallMaterial
-  );
-
-  backWall.position.set(0, 5, -9);
-  scene.add(backWall);
-}
-
-function createPokerTable() {
-  tableGroup = new THREE.Group();
-
-  const base = new THREE.Mesh(
-    new THREE.CylinderGeometry(5.15, 5.15, 0.48, 96),
-    new THREE.MeshStandardMaterial({
-      color: 0x25170f,
-      roughness: 0.38,
-      metalness: 0.35
-    })
-  );
-
-  base.scale.z = 0.63;
-  base.position.y = 0;
-  base.castShadow = true;
-  base.receiveShadow = true;
-  tableGroup.add(base);
-
-  const goldRing = new THREE.Mesh(
-    new THREE.TorusGeometry(4.85, 0.075, 16, 100),
-    new THREE.MeshStandardMaterial({
-      color: 0xb78a42,
-      metalness: 0.82,
-      roughness: 0.23
-    })
-  );
-
-  goldRing.rotation.x = Math.PI / 2;
-  goldRing.scale.set(1, 0.63, 1);
-  goldRing.position.y = 0.27;
-  tableGroup.add(goldRing);
-
-  const felt = new THREE.Mesh(
-    new THREE.CylinderGeometry(4.72, 4.72, 0.12, 96),
-    new THREE.MeshStandardMaterial({
-      color: 0x07513d,
-      roughness: 0.95,
-      metalness: 0.02
-    })
-  );
-
-  felt.scale.z = 0.63;
-  felt.position.y = 0.29;
-  felt.receiveShadow = true;
-  tableGroup.add(felt);
-
-  const centerMark = new THREE.Mesh(
-    new THREE.TorusGeometry(1.1, 0.012, 8, 80),
-    new THREE.MeshStandardMaterial({
-      color: 0xb78a42,
-      metalness: 0.75,
-      roughness: 0.35
-    })
-  );
-
-  centerMark.rotation.x = Math.PI / 2;
-  centerMark.position.y = 0.36;
-  tableGroup.add(centerMark);
-
-  scene.add(tableGroup);
-}
-
-function resizeScene() {
-  if (!renderer || !camera) return;
-
-  const canvas = renderer.domElement;
-  const width = canvas.clientWidth || window.innerWidth;
-  const height = canvas.clientHeight || window.innerHeight;
-
-  renderer.setSize(width, height, false);
-  camera.aspect = width / height;
-  camera.updateProjectionMatrix();
-}
-
-function showWebGLFallback(error) {
-  const canvas = $("#game-canvas");
-  const fallback = $("#webgl-fallback");
-
-  if (canvas) canvas.style.display = "none";
-  if (fallback) {
-    fallback.hidden = false;
-    fallback.textContent =
-      "O modo 3D não pôde ser inicializado neste navegador. " +
-      "Verifique a compatibilidade com WebGL e tente novamente.";
-  }
-
-  console.error(error);
-}
-
-// ======================================================
-// OBJETOS 3D
-// ======================================================
-
-function clearSceneObjects() {
-  sceneObjects.forEach((object) => {
-    if (object.parent) {
-      object.parent.remove(object);
-    }
-
-    object.traverse?.((child) => {
-      if (child.geometry) child.geometry.dispose();
-
-      if (child.material) {
-        if (Array.isArray(child.material)) {
-          child.material.forEach((material) => material.dispose());
-        } else {
-          child.material.dispose();
-        }
-      }
-    });
-  });
-
-  sceneObjects = [];
-}
-
-function addSceneObject(object) {
-  if (!object) return;
-  scene.add(object);
-  sceneObjects.push(object);
-}
-
-function renderCommunityCards(cards) {
-  if (!scene || !cards) return;
-
-  const spacing = 0.92;
-  const startX = -((cards.length - 1) * spacing) / 2;
-
-  cards.forEach((card, index) => {
-    const mesh = create3DCard(card, true);
-
-    if (!mesh) return;
-
-    mesh.position.set(
-      startX + index * spacing,
-      0.48,
-      -0.15
-    );
-
-    mesh.rotation.x = -0.04;
-    addSceneObject(mesh);
-  });
-}
-
-function renderHumanCards(cards) {
-  if (!scene || !cards) return;
-
-  const spacing = 0.88;
-  const startX = -((cards.length - 1) * spacing) / 2;
-
-  cards.forEach((card, index) => {
-    const mesh = create3DCard(card, true);
-
-    if (!mesh) return;
-
-    mesh.position.set(
-      startX + index * spacing,
-      0.52,
-      2.35
-    );
-
-    mesh.rotation.x = -0.12;
-    addSceneObject(mesh);
-  });
-}
-
-function create3DCard(card, faceUp) {
-  const group = new THREE.Group();
-
-  const cardGeometry = new THREE.BoxGeometry(0.64, 0.035, 0.92);
-
-  const backMaterial = new THREE.MeshStandardMaterial({
-    color: 0x142b51,
-    roughness: 0.48,
-    metalness: 0.2
-  });
-
-  const frontMaterial = new THREE.MeshStandardMaterial({
-    color: 0xf7f3e9,
-    roughness: 0.72
-  });
-
-  const materials = [
-    backMaterial,
-    backMaterial,
-    frontMaterial,
-    backMaterial,
-    backMaterial,
-    backMaterial
-  ];
-
-  const mesh = new THREE.Mesh(cardGeometry, materials);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  group.add(mesh);
-
-  if (faceUp && card) {
-    const label = getCardLabel(card);
-    const color = cardColor(card);
-
-    const canvas = document.createElement("canvas");
-    canvas.width = 256;
-    canvas.height = 360;
-
-    const context = canvas.getContext("2d");
-
-    context.fillStyle = "#f7f3e9";
-    context.fillRect(0, 0, 256, 360);
-
-    context.fillStyle = color;
-    context.font = "bold 76px Georgia";
-    context.textAlign = "center";
-    context.fillText(label, 128, 195);
-
-    context.font = "bold 30px Georgia";
-    context.fillText(label, 52, 54);
-
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.colorSpace = THREE.SRGBColorSpace;
-
-    const face = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.60, 0.87),
-      new THREE.MeshBasicMaterial({
-        map: texture,
-        side: THREE.DoubleSide
-      })
-    );
-
-    face.position.y = 0.02;
-    face.rotation.x = -Math.PI / 2;
-    group.add(face);
-  }
-
-  return group;
-}
-
-function renderChips(amount) {
-  if (!scene || amount <= 0) return;
-
-  const colors = [0xd9d9d9, 0x2255aa, 0xb62d35, 0x252525];
-  let remaining = amount;
-  let offset = 0;
-
-  while (remaining > 0 && offset < 16) {
-    const value = remaining >= 1000 ? 1000 :
-      remaining >= 500 ? 500 :
-      remaining >= 100 ? 100 :
-      remaining >= 50 ? 50 : 25;
-
-    remaining -= value;
-
-    const geometry = new THREE.CylinderGeometry(
-      0.20,
-      0.20,
-      0.075,
-      32
-    );
-
-    const material = new THREE.MeshStandardMaterial({
-      color: colors[offset % colors.length],
-      roughness: 0.38,
-      metalness: 0.22
-    });
-
-    const chip = new THREE.Mesh(geometry, material);
-
-    chip.position.set(
-      (offset % 4 - 1.5) * 0.34,
-      0.49 + Math.floor(offset / 4) * 0.08,
-      -0.85
-    );
-
-    chip.castShadow = true;
-    addSceneObject(chip);
-
-    offset++;
-  }
-}
-
-// ======================================================
-// INTERFACE
-// ======================================================
-
-function renderCommunityUI(cards) {
-  if (!elements.community) return;
-
-  elements.community.innerHTML = "";
-
-  cards.forEach((card) => {
-    const item = document.createElement("div");
-    item.className = `playing-card ${cardColor(card)}`;
-    item.textContent = getCardLabel(card);
-    elements.community.appendChild(item);
-  });
-}
-
-function renderPlayerCards(cards) {
-  if (!elements.playerCards) return;
-
-  elements.playerCards.innerHTML = "";
-
-  cards.forEach((card) => {
-    const item = document.createElement("div");
-    item.className = `playing-card ${cardColor(card)}`;
-    item.textContent = getCardLabel(card);
-    elements.playerCards.appendChild(item);
-  });
-}
-
-function renderPlayers(state) {
-  if (!elements.players) return;
-
-  elements.players.innerHTML = "";
-
-  state.players.forEach((player, index) => {
-    const card = document.createElement("div");
-    card.className = "player-seat";
-
-    if (player.isHuman) card.classList.add("human");
-    if (player.folded) card.classList.add("folded");
-    if (player.allIn) card.classList.add("all-in");
-    if (player.id === state.currentPlayerId) {
-      card.classList.add("active");
-    }
-
-    const name = document.createElement("div");
-    name.className = "player-name";
-    name.textContent = player.name;
-
-    const stack = document.createElement("div");
-    stack.className = "player-stack";
-    stack.textContent = `$${formatMoney(player.stack)}`;
-
-    const bet = document.createElement("div");
-    bet.className = "player-bet";
-    bet.textContent = player.currentBet > 0
-      ? `Aposta: $${formatMoney(player.currentBet)}`
-      : "";
-
-    const status = document.createElement("div");
-    status.className = "player-status";
-
-    if (player.folded) status.textContent = "FOLD";
-    else if (player.allIn) status.textContent = "ALL-IN";
-    else if (player.isHuman) status.textContent = "VOCÊ";
-    else status.textContent = "";
-
-    card.append(name, stack, bet, status);
-    elements.players.appendChild(card);
-  });
-}
-
-function renderState(state) {
-  if (!state) return;
-
-  lastState = state;
-
-  if (elements.pot) {
-    elements.pot.textContent = `$${formatMoney(state.pot)}`;
-  }
-
-  if (elements.street) {
-    elements.street.textContent = getStreetLabel(state.street);
-  }
-
-  const human = getHuman(state);
-
-  if (human) {
-    if (elements.balance) {
-      elements.balance.textContent = `$${formatMoney(human.stack)}`;
-    }
-
-    renderPlayerCards(human.cards || []);
-  }
-
-  renderCommunityUI(state.communityCards || []);
-  renderPlayers(state);
-
-  if (elements.currentBet) {
-    elements.currentBet.textContent =
-      `$${formatMoney(state.currentBet)}`;
-  }
-
-  updateActionButtons(state);
-  update3DState(state);
-}
-
-function getStreetLabel(street) {
+function formatStreet(street) {
   const labels = {
     waiting: "AGUARDANDO",
     preflop: "PRÉ-FLOP",
     flop: "FLOP",
     turn: "TURN",
     river: "RIVER",
-    showdown: "SHOWDOWN"
+    showdown: "SHOWDOWN",
+    finished: "FINALIZADO"
   };
 
-  return labels[street] || street.toUpperCase();
+  const normalized = String(street || "").toLowerCase();
+
+  return labels[normalized] || String(street || "AGUARDANDO").toUpperCase();
 }
 
-function updateActionButtons(state) {
-  const human = getHuman(state);
-  const isHumanTurn =
-    human &&
-    state.currentPlayerId === human.id &&
-    !human.folded &&
-    !human.allIn;
 
-  [
-    elements.fold,
-    elements.check,
-    elements.call,
-    elements.raise,
-    elements.raiseValue
-  ].forEach((button) => setButtonEnabled(button, Boolean(isHumanTurn)));
+function getHumanIndex(state) {
+  if (Number.isInteger(state.humanPlayerIndex)) {
+    return state.humanPlayerIndex;
+  }
 
-  if (!isHumanTurn) return;
+  if (Number.isInteger(state.humanIndex)) {
+    return state.humanIndex;
+  }
 
-  const amountToCall = Math.max(
+  return 5;
+}
+
+
+function getCurrentPlayerIndex(state) {
+  if (Number.isInteger(state.currentPlayer)) {
+    return state.currentPlayer;
+  }
+
+  if (
+    state.currentPlayer &&
+    Number.isInteger(state.currentPlayer.id)
+  ) {
+    return state.currentPlayer.id;
+  }
+
+  return -1;
+}
+
+
+function getHumanPlayer(state) {
+  const index = getHumanIndex(state);
+  return state.players?.[index] || null;
+}
+
+
+function getCallAmount(state) {
+  const human = getHumanPlayer(state);
+
+  if (!human) return 0;
+
+  return Math.max(
     0,
-    state.currentBet - human.currentBet
+    Math.min(
+      Number(state.currentBet || 0) - Number(human.currentBet || 0),
+      Number(human.stack || 0)
+    )
+  );
+}
+
+
+/* =========================================================
+   CARD RENDERING
+   ========================================================= */
+
+function getSuitSymbol(suit) {
+  const normalized = String(suit || "").toLowerCase();
+
+  const suits = {
+    hearts: "♥",
+    heart: "♥",
+    h: "♥",
+    "♥": "♥",
+
+    diamonds: "♦",
+    diamond: "♦",
+    d: "♦",
+    "♦": "♦",
+
+    clubs: "♣",
+    club: "♣",
+    c: "♣",
+    "♣": "♣",
+
+    spades: "♠",
+    spade: "♠",
+    s: "♠",
+    "♠": "♠"
+  };
+
+  return suits[normalized] || "♠";
+}
+
+
+function getRankLabel(rank) {
+  const labels = {
+    14: "A",
+    13: "K",
+    12: "Q",
+    11: "J",
+    10: "10",
+    9: "9",
+    8: "8",
+    7: "7",
+    6: "6",
+    5: "5",
+    4: "4",
+    3: "3",
+    2: "2"
+  };
+
+  return labels[rank] || String(rank || "?");
+}
+
+
+function createCardElement(card, hidden = false) {
+  const element = document.createElement("div");
+
+  element.className = "playing-card";
+
+  if (hidden || !card) {
+    element.classList.add("card-placeholder");
+    return element;
+  }
+
+  const suit = getSuitSymbol(card.suit);
+  const rank = getRankLabel(card.rank);
+
+  const isRed = suit === "♥" || suit === "♦";
+
+  element.classList.add(isRed ? "red" : "black");
+
+  element.innerHTML = `
+    <span class="card-rank">${rank}</span>
+    <span class="card-suit">${suit}</span>
+    <span class="card-corner-suit">${suit}</span>
+  `;
+
+  return element;
+}
+
+
+function renderCards(container, cards, expectedCount, hidden = false) {
+  if (!container) return;
+
+  container.innerHTML = "";
+
+  const visibleCards = Array.isArray(cards) ? cards : [];
+
+  for (let i = 0; i < expectedCount; i++) {
+    const card = visibleCards[i] || null;
+
+    container.appendChild(
+      createCardElement(card, hidden || !card)
+    );
+  }
+}
+
+
+/* =========================================================
+   PLAYER RENDERING
+   ========================================================= */
+
+function getPlayerStatus(player, isCurrentPlayer) {
+  if (player.folded) return "Desistiu";
+  if (player.allIn) return "ALL-IN";
+
+  if (isCurrentPlayer) return "Jogando";
+
+  if (player.status) return player.status;
+
+  if (player.currentBet > 0) {
+    return `Aposta ${formatMoney(player.currentBet)}`;
+  }
+
+  return "Na mesa";
+}
+
+
+function createPlayerSeat(player, index, state) {
+  const humanIndex = getHumanIndex(state);
+  const currentIndex = getCurrentPlayerIndex(state);
+
+  const isHuman = index === humanIndex || player.isHuman;
+  const isCurrent = index === currentIndex;
+
+  const seat = document.createElement("div");
+
+  seat.className = `player-seat seat-${index}`;
+
+  if (isHuman) {
+    seat.classList.add("human-seat");
+  }
+
+  if (isCurrent && state.handActive) {
+    seat.classList.add("active");
+  }
+
+  if (player.folded) {
+    seat.classList.add("folded");
+  }
+
+  if (
+    Array.isArray(state.winners) &&
+    state.winners.some(winner =>
+      winner === index ||
+      winner?.id === player.id
+    )
+  ) {
+    seat.classList.add("winner");
+  }
+
+  const initials = String(player.name || "Jogador")
+    .split(/\s+/)
+    .slice(0, 2)
+    .map(part => part[0])
+    .join("")
+    .toUpperCase();
+
+  const status = getPlayerStatus(player, isCurrent);
+
+  const cards = document.createElement("div");
+  cards.className = "player-cards";
+
+  // As cartas dos adversários ficam ocultas.
+  // As cartas do jogador humano são mostradas abaixo da mesa.
+  renderCards(
+    cards,
+    isHuman ? player.cards : [],
+    2,
+    !isHuman
   );
 
-  setButtonEnabled(elements.check, amountToCall === 0);
-  setButtonEnabled(elements.call, amountToCall > 0);
+  seat.innerHTML = `
+    <div class="player-avatar">${initials}</div>
 
-  if (elements.call) {
-    elements.call.textContent = amountToCall > 0
-      ? `CALL $${formatMoney(amountToCall)}`
-      : "CHECK";
+    <div class="player-name">
+      ${escapeHTML(player.name || "Jogador")}
+    </div>
+
+    <div class="player-stack">
+      ${formatMoney(player.stack)}
+    </div>
+
+    <div class="player-status">
+      ${escapeHTML(status)}
+    </div>
+  `;
+
+  if (Number(player.currentBet) > 0) {
+    const bet = document.createElement("div");
+    bet.className = "player-bet";
+    bet.textContent = `Aposta: ${formatMoney(player.currentBet)}`;
+    seat.appendChild(bet);
   }
 
-  if (elements.check) {
-    elements.check.style.display = amountToCall > 0 ? "none" : "";
+  if (isHuman) {
+    const cardsLabel = document.createElement("div");
+    cardsLabel.className = "player-cards";
+    cardsLabel.append(...cards.childNodes);
+    seat.appendChild(cardsLabel);
   }
 
-  if (elements.raiseAmount) {
-    elements.raiseAmount.textContent =
-      `$${formatMoney(amountToCall)}`;
-  }
+  return seat;
 }
 
-function update3DState(state) {
-  if (!scene) return;
 
-  clearSceneObjects();
+function renderPlayers(state) {
+  if (!elements.playerLayer) return;
 
-  renderCommunityCards(state.communityCards || []);
+  elements.playerLayer.innerHTML = "";
 
-  const human = getHuman(state);
+  if (!Array.isArray(state.players)) return;
 
-  if (human) {
-    renderHumanCards(human.cards || []);
-  }
-
-  renderChips(state.pot || 0);
-}
-
-// ======================================================
-// MOTOR DE JOGO
-// ======================================================
-
-function initializeEngine() {
-  engine = new PokerEngine({
-    onStateChange: (state) => {
-      renderState(state);
-    },
-
-    onEvent: (event) => {
-      handleGameEvent(event);
-    }
+  state.players.forEach((player, index) => {
+    elements.playerLayer.appendChild(
+      createPlayerSeat(player, index, state)
+    );
   });
 }
 
-function handleGameEvent(event) {
-  if (!event) return;
 
-  switch (event.type) {
-    case "hand_started":
-      pokerAudio.shuffle();
-      setMessage("Nova mão. Boa sorte!");
-      break;
+/* =========================================================
+   COMMUNITY CARDS
+   ========================================================= */
 
-    case "card_dealt":
-      pokerAudio.card();
-      break;
-
-    case "player_action":
-      if (event.action === "raise" || event.action === "call") {
-        pokerAudio.chips(2);
-      } else {
-        pokerAudio.click();
-      }
-      break;
-
-    case "community_cards":
-      pokerAudio.deal(event.cards?.length || 1);
-      setMessage("Novas cartas na mesa.");
-      break;
-
-    case "winner":
-      pokerAudio.win();
-      setMessage(event.message || "Mão encerrada!");
-      break;
-
-    case "hand_lost":
-      pokerAudio.lose();
-      setMessage("Você perdeu esta mão.");
-      break;
-
-    case "showdown":
-      setMessage("SHOWDOWN");
-      break;
-
-    default:
-      break;
-  }
+function renderCommunityCards(state) {
+  renderCards(
+    elements.communityCards,
+    state.communityCards,
+    5
+  );
 }
 
-// ======================================================
-// AÇÕES DO JOGADOR
-// ======================================================
 
-function performAction(action, amount = 0) {
-  if (!engine || !gameStarted) return;
+/* =========================================================
+   HUMAN HAND
+   ========================================================= */
 
-  pokerAudio.init();
-  stopTimer();
+function renderHumanHand(state) {
+  const human = getHumanPlayer(state);
 
-  try {
-    engine.playerAction(action, amount);
-    pokerAudio.confirm();
-  } catch (error) {
-    console.error("Erro ao executar ação:", error);
-    setMessage(error.message || "Não foi possível executar a ação.");
-  }
-
-  startTimerIfHumanTurn();
-}
-
-function handleFold() {
-  performAction("fold");
-}
-
-function handleCheck() {
-  performAction("check");
-}
-
-function handleCall() {
-  performAction("call");
-}
-
-function handleRaise() {
-  if (!engine || !lastState) return;
-
-  const human = getHuman(lastState);
   if (!human) return;
 
-  const inputValue = Number(elements.raiseValue?.value || 0);
-
-  if (!Number.isFinite(inputValue) || inputValue <= 0) {
-    setMessage("Informe um valor válido para aumentar.");
-    return;
-  }
-
-  const targetAmount = Math.max(
-    inputValue,
-    lastState.currentBet + 100
+  renderCards(
+    elements.humanCards,
+    human.cards,
+    2
   );
 
-  performAction("raise", targetAmount);
+  let handName = "Aguardando cartas";
+
+  if (human.handResult?.name) {
+    handName = human.handResult.name;
+  } else if (human.handResult?.label) {
+    handName = human.handResult.label;
+  } else if (human.handResult?.handName) {
+    handName = human.handResult.handName;
+  } else if (state.street === "preflop" && human.cards?.length) {
+    handName = "Cartas iniciais";
+  } else if (human.cards?.length) {
+    handName = "Mão em formação";
+  }
+
+  elements.handStrength.textContent = handName;
 }
 
-// ======================================================
-// TEMPORIZADOR
-// ======================================================
 
-function startTimerIfHumanTurn() {
-  if (!lastState || !gameStarted) return;
+/* =========================================================
+   HEADER AND POT
+   ========================================================= */
 
-  const human = getHuman(lastState);
+function renderHeader(state) {
+  elements.streetLabel.textContent = formatStreet(state.street);
 
-  if (!human || lastState.currentPlayerId !== human.id) {
-    stopTimer();
+  const pot = formatMoney(state.pot);
+
+  elements.potValue.textContent = pot;
+  elements.potCenterValue.textContent = pot;
+}
+
+
+/* =========================================================
+   ACTION CONTROLS
+   ========================================================= */
+
+function setButtonState(button, enabled) {
+  if (button) button.disabled = !enabled;
+}
+
+
+function renderActions(state) {
+  const human = getHumanPlayer(state);
+
+  if (!human) return;
+
+  const currentIndex = getCurrentPlayerIndex(state);
+  const humanIndex = getHumanIndex(state);
+
+  const isHumanTurn =
+    state.handActive &&
+    currentIndex === humanIndex &&
+    !human.folded &&
+    !human.allIn;
+
+  const callAmount = getCallAmount(state);
+  const canCheck = callAmount === 0;
+
+  elements.turnText.textContent = isHumanTurn
+    ? "Sua vez de jogar"
+    : state.handActive
+      ? `Vez de ${state.players[currentIndex]?.name || "adversário"}`
+      : "Aguardando próxima rodada";
+
+  setButtonState(elements.foldBtn, isHumanTurn);
+  setButtonState(elements.checkBtn, isHumanTurn && canCheck);
+  setButtonState(elements.callBtn, isHumanTurn && !canCheck);
+  setButtonState(elements.raiseBtn, isHumanTurn);
+  setButtonState(elements.allInBtn, isHumanTurn);
+
+  elements.callBtnText.textContent = callAmount > 0
+    ? `Pagar ${formatMoney(callAmount)}`
+    : "Pagar";
+
+  const minimumRaise = Math.max(
+    Number(state.currentBet || 0) + Number(state.minRaise || CONFIG.bigBlind),
+    Number(human.currentBet || 0) + CONFIG.bigBlind
+  );
+
+  const maximumRaise = Number(human.currentBet || 0) + Number(human.stack || 0);
+
+  elements.raiseSlider.min = Math.min(minimumRaise, maximumRaise);
+  elements.raiseSlider.max = Math.max(minimumRaise, maximumRaise);
+  elements.raiseSlider.step = 50;
+
+  if (!isHumanTurn || maximumRaise < minimumRaise) {
+    elements.raiseSlider.disabled = true;
+    elements.raiseBtn.disabled = true;
+  } else {
+    elements.raiseSlider.disabled = false;
+  }
+
+  let sliderValue = Number(elements.raiseSlider.value);
+
+  sliderValue = Math.max(
+    Number(elements.raiseSlider.min),
+    Math.min(sliderValue, Number(elements.raiseSlider.max))
+  );
+
+  elements.raiseSlider.value = sliderValue;
+  elements.raiseValue.textContent = formatMoney(sliderValue);
+
+  if (actionLocked) {
+    [
+      elements.foldBtn,
+      elements.checkBtn,
+      elements.callBtn,
+      elements.raiseBtn,
+      elements.allInBtn
+    ].forEach(button => setButtonState(button, false));
+  }
+}
+
+
+/* =========================================================
+   TABLE MESSAGE
+   ========================================================= */
+
+function renderTableMessage(state) {
+  if (!state.handActive) {
+    elements.tableMessage.textContent = "Aguardando próxima mão";
     return;
   }
 
-  startTimer();
+  const street = formatStreet(state.street);
+
+  if (street === "SHOWDOWN") {
+    elements.tableMessage.textContent = "Showdown";
+    return;
+  }
+
+  elements.tableMessage.textContent = street;
 }
+
+
+/* =========================================================
+   COMPLETE RENDER
+   ========================================================= */
+
+function renderState(state) {
+  if (!state || !Array.isArray(state.players)) return;
+
+  currentState = state;
+
+  renderHeader(state);
+  renderPlayers(state);
+  renderCommunityCards(state);
+  renderHumanHand(state);
+  renderActions(state);
+  renderTableMessage(state);
+
+  if (!state.handActive && state.winners?.length) {
+    showRoundResult(state);
+  } else {
+    elements.resultBanner.hidden = true;
+  }
+
+  updateTimerForTurn(state);
+}
+
+
+/* =========================================================
+   TIMER
+   ========================================================= */
+
+function stopTimer() {
+  if (timerInterval) {
+    clearInterval(timerInterval);
+    timerInterval = null;
+  }
+}
+
+
+function updateTimerDisplay() {
+  elements.timerText.textContent = `${remainingTime}s`;
+
+  const percentage =
+    (remainingTime / CONFIG.decisionTime) * 100;
+
+  elements.timerBar.style.width = `${percentage}%`;
+
+  if (remainingTime <= 7) {
+    elements.timerBar.style.background = "#D95757";
+  } else {
+    elements.timerBar.style.background = "#14B8A6";
+  }
+}
+
 
 function startTimer() {
   stopTimer();
@@ -824,185 +618,444 @@ function startTimer() {
   remainingTime = CONFIG.decisionTime;
   updateTimerDisplay();
 
-  timerInterval = window.setInterval(() => {
+  timerInterval = setInterval(() => {
     remainingTime--;
     updateTimerDisplay();
 
     if (remainingTime <= 0) {
       stopTimer();
 
-      if (!lastState) return;
+      if (!currentState || actionLocked) return;
 
-      const human = getHuman(lastState);
-      if (!human || lastState.currentPlayerId !== human.id) return;
+      const human = getHumanPlayer(currentState);
 
-      const amountToCall = Math.max(
-        0,
-        lastState.currentBet - human.currentBet
-      );
+      if (!human) return;
 
-      if (amountToCall > 0) {
-        performAction("fold");
+      const callAmount = getCallAmount(currentState);
+
+      if (callAmount > 0) {
+        executeAction("fold");
       } else {
-        performAction("check");
+        executeAction("check");
       }
     }
   }, 1000);
 }
 
-function stopTimer() {
-  if (timerInterval !== null) {
-    clearInterval(timerInterval);
-    timerInterval = null;
+
+function updateTimerForTurn(state) {
+  const currentIndex = getCurrentPlayerIndex(state);
+  const humanIndex = getHumanIndex(state);
+
+  const isHumanTurn =
+    state.handActive &&
+    currentIndex === humanIndex;
+
+  if (!isHumanTurn) {
+    stopTimer();
+    elements.timerText.textContent = "--";
+    elements.timerBar.style.width = "0%";
+    return;
+  }
+
+  if (previousTurn !== currentIndex || !timerInterval) {
+    previousTurn = currentIndex;
+    startTimer();
   }
 }
 
-function updateTimerDisplay() {
-  if (elements.timer) {
-    elements.timer.textContent = `${remainingTime}s`;
-    elements.timer.classList.toggle(
-      "urgent",
-      remainingTime <= 8
-    );
-  }
-}
 
-// ======================================================
-// CONTROLES
-// ======================================================
+/* =========================================================
+   ACTION EXECUTION
+   ========================================================= */
 
-function setupControls() {
-  elements.fold?.addEventListener("click", handleFold);
-  elements.check?.addEventListener("click", handleCheck);
-  elements.call?.addEventListener("click", handleCall);
-  elements.raise?.addEventListener("click", handleRaise);
+async function executeAction(action, amount = 0) {
+  if (!engine || actionLocked || !currentState) return;
 
-  elements.start?.addEventListener("click", () => {
-    pokerAudio.init();
-    startGame();
-  });
+  const human = getHumanPlayer(currentState);
 
-  elements.restart?.addEventListener("click", () => {
-    pokerAudio.init();
-    restartGame();
-  });
+  if (!human) return;
 
-  elements.sound?.addEventListener("click", () => {
-    audioEnabled = pokerAudio.toggle();
-
-    elements.sound.textContent = audioEnabled
-      ? "SOM: ON"
-      : "SOM: OFF";
-
-    if (audioEnabled) {
-      pokerAudio.init();
-      pokerAudio.click();
-    }
-  });
-
-  elements.raiseValue?.addEventListener("input", () => {
-    if (elements.raiseAmount) {
-      elements.raiseAmount.textContent =
-        `$${formatMoney(elements.raiseValue.value)}`;
-    }
-  });
-
-  document.addEventListener("pointerdown", () => {
-    if (!pokerAudio.initialized) {
-      pokerAudio.init();
-    }
-  }, { once: true });
-}
-
-// ======================================================
-// CICLO DE VIDA
-// ======================================================
-
-function startGame() {
-  if (gameStarted) return;
-
-  gameStarted = true;
-
-  if (!engine) initializeEngine();
-
-  setMessage("Preparando a mesa...");
-
-  engine.startHand();
-
-  if (elements.start) {
-    elements.start.disabled = true;
-    elements.start.textContent = "JOGO EM ANDAMENTO";
+  if (
+    !currentState.handActive ||
+    getCurrentPlayerIndex(currentState) !== getHumanIndex(currentState)
+  ) {
+    return;
   }
 
-  startTimerIfHumanTurn();
-}
-
-function restartGame() {
+  actionLocked = true;
   stopTimer();
 
-  gameStarted = false;
+  [
+    elements.foldBtn,
+    elements.checkBtn,
+    elements.callBtn,
+    elements.raiseBtn,
+    elements.allInBtn
+  ].forEach(button => setButtonState(button, false));
 
-  if (engine?.restart) {
-    engine.restart();
+  try {
+    await engine.playerAction(action, amount);
+
+    playSound("chip");
+
+  } catch (error) {
+    console.error("Erro ao executar ação:", error);
+    showToast("Não foi possível executar essa ação.");
+  } finally {
+    actionLocked = false;
+
+    const updatedState = engine.getState();
+
+    renderState(updatedState);
   }
-
-  if (elements.start) {
-    elements.start.disabled = false;
-    elements.start.textContent = "INICIAR PARTIDA";
-  }
-
-  setMessage("Partida reiniciada. Pronto para jogar!");
-
-  startGame();
 }
 
-// ======================================================
-// ANIMAÇÃO
-// ======================================================
 
-function renderLoop() {
-  requestAnimationFrame(renderLoop);
+/* =========================================================
+   RAISE SLIDER
+   ========================================================= */
 
-  if (!renderer || !scene || !camera) return;
+function updateRaiseValue() {
+  const value = Number(elements.raiseSlider.value);
 
-  const time = performance.now() * 0.001;
-
-  if (tableGroup) {
-    tableGroup.rotation.y = Math.sin(time * 0.12) * 0.008;
-  }
-
-  renderer.render(scene, camera);
+  elements.raiseValue.textContent = formatMoney(value);
 }
 
-// ======================================================
-// INICIALIZAÇÃO GERAL
-// ======================================================
+
+function setRaisePreset(type) {
+  if (!currentState) return;
+
+  const human = getHumanPlayer(currentState);
+
+  if (!human) return;
+
+  const minimum = Number(elements.raiseSlider.min);
+  const maximum = Number(elements.raiseSlider.max);
+
+  const pot = Number(currentState.pot || 0);
+
+  let value = minimum;
+
+  switch (type) {
+    case "min":
+      value = minimum;
+      break;
+
+    case "half":
+      value = Math.max(minimum, currentState.currentBet + Math.ceil(pot / 2));
+      break;
+
+    case "pot":
+      value = Math.max(minimum, currentState.currentBet + pot);
+      break;
+
+    case "max":
+      value = maximum;
+      break;
+  }
+
+  value = Math.max(minimum, Math.min(value, maximum));
+
+  elements.raiseSlider.value = value;
+  updateRaiseValue();
+}
+
+
+/* =========================================================
+   RESULT
+   ========================================================= */
+
+function showRoundResult(state) {
+  if (!state.winners || state.winners.length === 0) return;
+
+  const winners = state.winners.map(winner => {
+    if (typeof winner === "number") {
+      return state.players[winner];
+    }
+
+    if (winner?.id !== undefined) {
+      return state.players.find(player => player.id === winner.id) || winner;
+    }
+
+    return winner;
+  }).filter(Boolean);
+
+  const winnerNames = winners.map(winner => winner.name || "Jogador");
+
+  const humanWon = winners.some(winner =>
+    winner.isHuman ||
+    winner.name === CONFIG.humanName
+  );
+
+  elements.resultTitle.textContent = humanWon
+    ? "Você venceu!"
+    : winners.length > 1
+      ? "Empate na mesa"
+      : `${winnerNames[0]} venceu`;
+
+  const descriptions = winners.map(winner => {
+    const handName =
+      winner.handResult?.name ||
+      winner.handResult?.label ||
+      winner.handResult?.handName ||
+      "";
+
+    return handName
+      ? `${winner.name}: ${handName}`
+      : winner.name;
+  });
+
+  elements.resultDetail.textContent =
+    `${descriptions.join(" · ")}. Pote: ${formatMoney(state.pot)} fichas.`;
+
+  elements.resultBanner.hidden = false;
+
+  if (humanWon) {
+    playSound("win");
+  } else {
+    playSound("lose");
+  }
+}
+
+
+/* =========================================================
+   MENU
+   ========================================================= */
+
+function openMenu() {
+  elements.menuOverlay.hidden = false;
+}
+
+
+function closeMenu() {
+  elements.menuOverlay.hidden = true;
+}
+
+
+function restartGame() {
+  closeMenu();
+
+  elements.resultBanner.hidden = true;
+
+  stopTimer();
+
+  actionLocked = false;
+  previousTurn = null;
+
+  engine.restart();
+
+  renderState(engine.getState());
+
+  playSound("confirm");
+
+  showToast("Partida reiniciada.");
+}
+
+
+/* =========================================================
+   AUDIO
+   ========================================================= */
+
+function playSound(name) {
+  if (!soundEnabled || !pokerAudio) return;
+
+  try {
+    pokerAudio.play(name);
+  } catch (error) {
+    console.warn("Áudio indisponível:", error);
+  }
+}
+
+
+function toggleSound() {
+  soundEnabled = !soundEnabled;
+
+  if (pokerAudio) {
+    pokerAudio.setEnabled(soundEnabled);
+  }
+
+  elements.soundBtn.innerHTML = soundEnabled ? "♫" : "♪";
+  elements.soundBtn.setAttribute(
+    "aria-label",
+    soundEnabled ? "Desativar som" : "Ativar som"
+  );
+
+  if (soundEnabled) {
+    try {
+      pokerAudio.init();
+      pokerAudio.play("click");
+    } catch (error) {
+      console.warn(error);
+    }
+  }
+}
+
+
+/* =========================================================
+   TOAST
+   ========================================================= */
+
+function showToast(message) {
+  elements.toast.textContent = message;
+  elements.toast.classList.add("visible");
+
+  clearTimeout(toastTimeout);
+
+  toastTimeout = setTimeout(() => {
+    elements.toast.classList.remove("visible");
+  }, 2500);
+}
+
+
+/* =========================================================
+   HTML ESCAPING
+   ========================================================= */
+
+function escapeHTML(value) {
+  return String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
+}
+
+
+/* =========================================================
+   EVENT LISTENERS
+   ========================================================= */
+
+function setupControls() {
+
+  elements.menuBtn.addEventListener("click", openMenu);
+
+  elements.closeMenu.addEventListener("click", closeMenu);
+
+  elements.closeMenuBottom.addEventListener("click", closeMenu);
+
+  elements.restartBtn.addEventListener("click", restartGame);
+
+  elements.soundBtn.addEventListener("click", toggleSound);
+
+
+  elements.foldBtn.addEventListener("click", () => {
+    executeAction("fold");
+  });
+
+
+  elements.checkBtn.addEventListener("click", () => {
+    executeAction("check");
+  });
+
+
+  elements.callBtn.addEventListener("click", () => {
+    executeAction("call");
+  });
+
+
+  elements.raiseBtn.addEventListener("click", () => {
+    const amount = Number(elements.raiseSlider.value);
+
+    executeAction("raise", amount);
+  });
+
+
+  elements.allInBtn.addEventListener("click", () => {
+    executeAction("allin");
+  });
+
+
+  elements.raiseSlider.addEventListener("input", updateRaiseValue);
+
+
+  document.querySelectorAll("[data-raise]").forEach(button => {
+    button.addEventListener("click", () => {
+      setRaisePreset(button.dataset.raise);
+    });
+  });
+
+
+  elements.nextHandBtn.addEventListener("click", () => {
+    elements.resultBanner.hidden = true;
+
+    stopTimer();
+
+    actionLocked = false;
+    previousTurn = null;
+
+    engine.nextHand();
+
+    renderState(engine.getState());
+  });
+
+
+  elements.menuOverlay.addEventListener("click", event => {
+    if (event.target === elements.menuOverlay) {
+      closeMenu();
+    }
+  });
+
+
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape") {
+      closeMenu();
+    }
+  });
+
+}
+
+
+/* =========================================================
+   ENGINE INITIALIZATION
+   ========================================================= */
+
+function initializeEngine() {
+
+  engine = new PokerEngine({
+    startingStack: CONFIG.startingStack,
+    smallBlind: CONFIG.smallBlind,
+    bigBlind: CONFIG.bigBlind,
+    botNames: CONFIG.botNames,
+    humanName: CONFIG.humanName
+  });
+
+  engine.onUpdate(state => {
+    renderState(state || engine.getState());
+  });
+
+  engine.onAction(() => {
+    const state = engine.getState();
+
+    renderState(state);
+
+    playSound("chip");
+  });
+
+  engine.onRoundEnd(state => {
+    renderState(state || engine.getState());
+  });
+
+  renderState(engine.getState());
+
+  engine.startHand();
+}
+
+
+/* =========================================================
+   APPLICATION BOOT
+   ========================================================= */
 
 function boot() {
-  const sceneReady = initializeScene();
+
+  console.log("Royal Flush — inicializando...");
 
   setupControls();
+
   initializeEngine();
 
-  if (sceneReady) {
-    renderLoop();
-  }
-
-  if (elements.start) {
-    elements.start.disabled = false;
-  }
-
-  if (elements.status) {
-    elements.status.textContent = sceneReady
-      ? "MESA PRONTA"
-      : "MODO 3D INDISPONÍVEL";
-  }
-
-  setMessage("Bem-vindo à mesa. Clique em Iniciar Partida.");
+  console.log("Royal Flush — mesa iniciada.");
 }
 
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", boot);
-} else {
-  boot();
-}
+
+boot();
