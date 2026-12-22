@@ -7,6 +7,10 @@
 
 import { PokerEngine } from "./pokerEngine.js";
 import { pokerAudio } from "./audio.js";
+import {
+  analyzeHand,
+  formatProbability
+} from "./handAssistant.js";
 
 
 /* =========================================================
@@ -110,7 +114,6 @@ const elements = {
   closeMenuBottom: $("#closeMenuBottom"),
   restartBtn: $("#restartBtn"),
 
-  // Avatar profile
   avatarBtn: $("#avatarBtn"),
   currentAvatar: $("#currentAvatar"),
   avatarOverlay: $("#avatarOverlay"),
@@ -148,6 +151,14 @@ let resultShownForRound = -1;
 
 let selectedAvatar = DEFAULT_AVATAR;
 let temporaryAvatar = DEFAULT_AVATAR;
+
+
+/* =========================================================
+   ASSISTANCE STATE
+   ========================================================= */
+
+let assistantPanel = null;
+let assistantElements = null;
 
 
 /* =========================================================
@@ -493,6 +504,195 @@ function setupAvatarControls() {
 
 
 /* =========================================================
+   HAND ASSISTANT — INTERFACE
+   ========================================================= */
+
+function setupHandAssistant() {
+  const handSection = $(".player-hand-section");
+
+  if (!handSection || assistantPanel) return;
+
+  assistantPanel = document.createElement("section");
+  assistantPanel.id = "handAssistantPanel";
+  assistantPanel.className = "assistant-panel";
+
+  assistantPanel.innerHTML = `
+    <div class="assistant-header">
+      <div>
+        <span class="assistant-eyebrow">ROYAL FLUSH</span>
+        <h3>Assistência de jogo</h3>
+      </div>
+      <span class="assistant-status">ATIVA</span>
+    </div>
+
+    <div class="assistant-main">
+      <div class="assistant-hand-info">
+        <span class="assistant-label">SUA COMBINAÇÃO</span>
+        <strong id="assistantHandName">Aguardando cartas</strong>
+        <span id="assistantStrengthLabel">Análise indisponível</span>
+      </div>
+
+      <div class="assistant-guidance" id="assistantGuidance">
+        A assistência será ativada quando suas cartas forem distribuídas.
+      </div>
+    </div>
+
+    <div class="assistant-metrics">
+      <div class="assistant-metric">
+        <span>Cartas que melhoram</span>
+        <strong id="assistantOuts">—</strong>
+      </div>
+
+      <div class="assistant-metric">
+        <span>Melhoria até o river</span>
+        <strong id="assistantProbability">—</strong>
+      </div>
+
+      <div class="assistant-metric">
+        <span>Próxima carta</span>
+        <strong id="assistantNextProbability">—</strong>
+      </div>
+    </div>
+
+    <div class="assistant-draws" id="assistantDraws"></div>
+
+    <div class="assistant-features" id="assistantFeatures"></div>
+
+    <p class="assistant-disclaimer" id="assistantDisclaimer">
+      As estimativas indicam melhoria da combinação, não garantia de vitória.
+    </p>
+  `;
+
+  handSection.appendChild(assistantPanel);
+
+  assistantElements = {
+    handName: $("#assistantHandName"),
+    strengthLabel: $("#assistantStrengthLabel"),
+    guidance: $("#assistantGuidance"),
+    outs: $("#assistantOuts"),
+    probability: $("#assistantProbability"),
+    nextProbability: $("#assistantNextProbability"),
+    draws: $("#assistantDraws"),
+    features: $("#assistantFeatures"),
+    disclaimer: $("#assistantDisclaimer")
+  };
+}
+
+
+function renderAssistantList(container, items, className) {
+  if (!container) return;
+
+  container.innerHTML = "";
+
+  if (!Array.isArray(items) || !items.length) {
+    return;
+  }
+
+  items.forEach(item => {
+    const element = document.createElement("div");
+    element.className = className;
+
+    const title = document.createElement("strong");
+    title.textContent = item.title || item;
+
+    element.appendChild(title);
+
+    if (item.description) {
+      const description = document.createElement("span");
+      description.textContent = item.description;
+      element.appendChild(description);
+    }
+
+    container.appendChild(element);
+  });
+}
+
+
+function renderHandAssistant(state) {
+  if (!assistantElements || !state) return;
+
+  const human = getHumanPlayer(state);
+
+  if (!human || !Array.isArray(human.cards) || human.cards.length !== 2) {
+    assistantElements.handName.textContent = "Aguardando cartas";
+    assistantElements.strengthLabel.textContent = "Análise indisponível";
+    assistantElements.guidance.textContent =
+      "A assistência será ativada quando suas duas cartas forem distribuídas.";
+
+    assistantElements.outs.textContent = "—";
+    assistantElements.probability.textContent = "—";
+    assistantElements.nextProbability.textContent = "—";
+
+    assistantElements.draws.innerHTML = "";
+    assistantElements.features.innerHTML = "";
+
+    assistantElements.disclaimer.textContent =
+      "A análise será atualizada automaticamente durante a rodada.";
+
+    return;
+  }
+
+  const analysis = analyzeHand(
+    human.cards,
+    state.communityCards || []
+  );
+
+  if (!analysis) return;
+
+  assistantElements.handName.textContent =
+    analysis.handName || "Análise indisponível";
+
+  assistantElements.strengthLabel.textContent =
+    analysis.strengthLabel || "Indisponível";
+
+  assistantElements.guidance.textContent =
+    analysis.guidance || "";
+
+  if (analysis.stage === "preflop") {
+    assistantElements.outs.textContent = "—";
+    assistantElements.probability.textContent = "—";
+    assistantElements.nextProbability.textContent = "—";
+
+    assistantElements.disclaimer.textContent =
+      "Avaliação inicial heurística. Não representa uma probabilidade de vitória.";
+
+  } else if (analysis.remainingCards === 0) {
+    assistantElements.outs.textContent = "0";
+    assistantElements.probability.textContent = "Mesa completa";
+    assistantElements.nextProbability.textContent = "—";
+
+    assistantElements.disclaimer.textContent =
+      "A mesa está completa. A combinação final será comparada com as dos adversários no showdown.";
+
+  } else {
+    assistantElements.outs.textContent =
+      String(analysis.outs ?? 0);
+
+    assistantElements.probability.textContent =
+      formatProbability(analysis.probability);
+
+    assistantElements.nextProbability.textContent =
+      formatProbability(analysis.nextCardProbability);
+
+    assistantElements.disclaimer.textContent =
+      "Estimativas de melhoria da combinação atual. Não garantem que sua mão vencerá os adversários.";
+  }
+
+  renderAssistantList(
+    assistantElements.draws,
+    analysis.draws,
+    "assistant-draw"
+  );
+
+  renderAssistantList(
+    assistantElements.features,
+    analysis.features,
+    "assistant-feature"
+  );
+}
+
+
+/* =========================================================
    CARD RENDERING
    ========================================================= */
 
@@ -593,9 +793,6 @@ function renderCards(container, cards, expectedCount, hidden = false) {
 /* =========================================================
    PLAYER POSITIONS
    ========================================================= */
-
-// Índice do motor -> posição visual na mesa.
-// O jogador humano (índice 5) fica na parte inferior.
 
 const VISUAL_SEAT_MAP = [0, 1, 2, 4, 5, 3];
 
@@ -785,6 +982,8 @@ function renderHumanHand(state) {
   if (elements.handStrength) {
     elements.handStrength.textContent = handName;
   }
+
+  renderHandAssistant(state);
 }
 
 
@@ -1529,7 +1728,6 @@ function setupControls() {
   });
 
 
-  // Inicializa o áudio após a primeira interação do usuário.
   document.addEventListener(
     "pointerdown",
     initializeAudio,
@@ -1602,6 +1800,8 @@ function boot() {
   setupControls();
 
   setupAvatarControls();
+
+  setupHandAssistant();
 
   initializeEngine();
 
