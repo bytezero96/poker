@@ -1,4 +1,3 @@
-
 /* =========================================================
    ROYAL FLUSH — MAIN CONTROLLER
    Texas Hold'em 2D
@@ -21,7 +20,7 @@ const CONFIG = {
   startingStack: 5000,
   smallBlind: 50,
   bigBlind: 100,
-  decisionTime: 25,
+  decisionTime: 20,
 
   botNames: [
     "Alex Morgan",
@@ -903,6 +902,24 @@ function createPlayerSeat(player, index, state) {
 
   seat.append(avatar, name, stack, playerStatus);
 
+  // Barra de tempo exibida somente no jogador da vez.
+  if (
+    isCurrent &&
+    state.handActive &&
+    !player.folded &&
+    !player.allIn
+  ) {
+    const timer = document.createElement("div");
+    timer.className = "player-timer";
+    timer.setAttribute("aria-label", "Tempo para jogar");
+
+    const fill = document.createElement("div");
+    fill.className = "player-timer-fill";
+
+    timer.appendChild(fill);
+    seat.appendChild(timer);
+  }
+
   if (index === Number(state.dealerIndex)) {
     const dealer = document.createElement("span");
     dealer.className = "dealer-button";
@@ -934,6 +951,9 @@ function renderPlayers(state) {
       createPlayerSeat(player, index, state)
     );
   });
+
+  // Reaplica o tempo atual depois de reconstruir os cartões.
+  updateTimerDisplay();
 }
 
 
@@ -1252,7 +1272,7 @@ function renderState(state) {
 
 
 /* =========================================================
-   TIMER
+   TIMER — 20 SEGUNDOS POR JOGADA
    ========================================================= */
 
 function stopTimer() {
@@ -1264,19 +1284,37 @@ function stopTimer() {
 
 
 function updateTimerDisplay() {
+  const percentage = Math.max(
+    0,
+    Math.min(100, (remainingTime / CONFIG.decisionTime) * 100)
+  );
+
+  // Contador numérico existente na interface.
   if (elements.timerText) {
-    elements.timerText.textContent = `${remainingTime}s`;
+    elements.timerText.textContent =
+      remainingTime > 0
+        ? `${Math.ceil(remainingTime)}s`
+        : "0s";
   }
 
-  const percentage =
-    (remainingTime / CONFIG.decisionTime) * 100;
-
+  // Barra de tempo existente no painel.
   if (elements.timerBar) {
     elements.timerBar.style.width = `${percentage}%`;
 
+    const hue = Math.round(120 * (percentage / 100));
+
     elements.timerBar.style.background =
-      remainingTime <= 7 ? "#D95757" : "#14B8A6";
+      `hsl(${hue}, 75%, 45%)`;
   }
+
+  // Barra individual dentro do cartão do jogador ativo.
+  document.querySelectorAll(".player-timer-fill").forEach(fill => {
+    const hue = Math.round(120 * (percentage / 100));
+
+    fill.style.width = `${percentage}%`;
+    fill.style.background = `hsl(${hue}, 75%, 45%)`;
+    fill.style.opacity = percentage > 0 ? "1" : "0";
+  });
 }
 
 
@@ -1284,10 +1322,19 @@ function startTimer() {
   stopTimer();
 
   remainingTime = CONFIG.decisionTime;
+
+  const startedAt = Date.now();
+
   updateTimerDisplay();
 
+  // Atualiza a barra continuamente para um esvaziamento suave.
   timerInterval = setInterval(() => {
-    remainingTime--;
+    const elapsed = (Date.now() - startedAt) / 1000;
+
+    remainingTime = Math.max(
+      0,
+      CONFIG.decisionTime - elapsed
+    );
 
     updateTimerDisplay();
 
@@ -1296,35 +1343,48 @@ function startTimer() {
 
       if (!currentState || actionLocked) return;
 
+      const currentIndex = getCurrentPlayerIndex(currentState);
+      const humanIndex = getHumanIndex(currentState);
+
+      // O PokerEngine continua controlando as decisões dos bots.
+      // O cronômetro não força ações automáticas neles.
+      if (currentIndex !== humanIndex) return;
+
       const human = getHumanPlayer(currentState);
 
       if (!human) return;
 
       const callAmount = getCallAmount(currentState);
 
+      // Regra automática para o jogador humano:
+      // sem aposta a pagar = CHECK; com aposta = FOLD.
       if (callAmount > 0) {
         executeAction("fold");
       } else {
         executeAction("check");
       }
     }
-  }, 1000);
+  }, 100);
 }
 
 
 function updateTimerForTurn(state) {
   const currentIndex = getCurrentPlayerIndex(state);
-  const humanIndex = getHumanIndex(state);
+  const currentPlayer = state.players?.[currentIndex];
 
-  const isHumanTurn =
+  const hasActiveTurn =
     state.handActive &&
-    currentIndex === humanIndex &&
-    !state.players[humanIndex]?.folded &&
-    !state.players[humanIndex]?.allIn &&
+    currentIndex >= 0 &&
+    currentPlayer &&
+    !currentPlayer.folded &&
+    !currentPlayer.allIn &&
     state.canAct !== false;
 
-  if (!isHumanTurn) {
+  if (!hasActiveTurn) {
     stopTimer();
+
+    previousTurn = null;
+    remainingTime = 0;
 
     if (elements.timerText) {
       elements.timerText.textContent = "--";
@@ -1334,11 +1394,31 @@ function updateTimerForTurn(state) {
       elements.timerBar.style.width = "0%";
     }
 
+    updateTimerDisplay();
+
+    if (elements.timerText) {
+      elements.timerText.textContent = "--";
+    }
+
     return;
   }
 
-  if (previousTurn !== currentIndex || !timerInterval) {
-    previousTurn = currentIndex;
+  // Identifica uma jogada específica.
+  // A contagem reinicia quando muda o jogador ou quando uma
+  // nova ação/histórico indica que começou outro turno.
+  const historyLength = Array.isArray(state.history)
+    ? state.history.length
+    : 0;
+
+  const turnKey = [
+    state.roundNumber ?? 0,
+    state.street ?? "",
+    currentIndex,
+    historyLength
+  ].join("|");
+
+  if (previousTurn !== turnKey) {
+    previousTurn = turnKey;
     startTimer();
   }
 }
@@ -1365,6 +1445,10 @@ async function executeAction(action, amount = 0) {
   actionLocked = true;
   stopTimer();
 
+  // Faz a barra desaparecer imediatamente após a ação.
+  remainingTime = 0;
+  updateTimerDisplay();
+
   [
     elements.foldBtn,
     elements.checkBtn,
@@ -1380,11 +1464,16 @@ async function executeAction(action, amount = 0) {
       playSound("chip");
     } else {
       showToast("Ação indisponível nesta situação.");
+
+      // Se a ação não foi aceita, permite reiniciar o cronômetro.
+      previousTurn = null;
     }
 
   } catch (error) {
     console.error("Erro ao executar ação:", error);
     showToast("Não foi possível executar essa ação.");
+
+    previousTurn = null;
 
   } finally {
     actionLocked = false;
