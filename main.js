@@ -32,6 +32,34 @@ const CONFIG = {
 
 
 /* =========================================================
+   AVATAR CONFIGURATION
+   ========================================================= */
+
+const AVATAR_STORAGE_KEY = "royal_flush_avatar";
+
+const DEFAULT_AVATAR = "assets/avatars/beauty.png";
+
+const AVATARS = [
+  { file: "beauty.png", name: "Beauty" },
+  { file: "byker.png", name: "Byker" },
+  { file: "cowboy.png", name: "Cowboy" },
+  { file: "cybergirl.png", name: "Cyber Girl" },
+  { file: "cyberman.png", name: "Cyber Man" },
+  { file: "cyberpremium.png", name: "Cyber Premium" },
+  { file: "dealer.png", name: "Dealer" },
+  { file: "dog.png", name: "Dog" },
+  { file: "girlsun.png", name: "Girl Sun" },
+  { file: "headphoneboy.png", name: "Headphone Boy" },
+  { file: "peaky.png", name: "Peaky" },
+  { file: "richman.png", name: "Rich Man" },
+  { file: "vacationman.png", name: "Vacation Man" }
+].map(avatar => ({
+  ...avatar,
+  path: `assets/avatars/${avatar.file}`
+}));
+
+
+/* =========================================================
    DOM
    ========================================================= */
 
@@ -80,7 +108,19 @@ const elements = {
   menuOverlay: $("#menuOverlay"),
   closeMenu: $("#closeMenu"),
   closeMenuBottom: $("#closeMenuBottom"),
-  restartBtn: $("#restartBtn")
+  restartBtn: $("#restartBtn"),
+
+  // Avatar profile
+  avatarBtn: $("#avatarBtn"),
+  currentAvatar: $("#currentAvatar"),
+  avatarOverlay: $("#avatarOverlay"),
+  avatarGrid: $("#avatarGrid"),
+  avatarPreview: $("#avatarPreview"),
+  avatarPreviewName: $("#avatarPreviewName"),
+  avatarSelectionStatus: $("#avatarSelectionStatus"),
+  confirmAvatarBtn: $("#confirmAvatarBtn"),
+  closeAvatarModal: $("#closeAvatarModal"),
+  cancelAvatarBtn: $("#cancelAvatarBtn")
 };
 
 
@@ -100,6 +140,14 @@ let previousTurn = null;
 let actionLocked = false;
 let soundEnabled = true;
 let resultShownForRound = -1;
+
+
+/* =========================================================
+   AVATAR STATE
+   ========================================================= */
+
+let selectedAvatar = DEFAULT_AVATAR;
+let temporaryAvatar = DEFAULT_AVATAR;
 
 
 /* =========================================================
@@ -186,6 +234,261 @@ function escapeHTML(value) {
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#039;");
+}
+
+
+/* =========================================================
+   AVATAR SYSTEM
+   ========================================================= */
+
+function getAvatarByPath(path) {
+  return AVATARS.find(avatar => avatar.path === path) || null;
+}
+
+
+function getAvatarName(path) {
+  return getAvatarByPath(path)?.name || "Beauty";
+}
+
+
+function isValidAvatar(path) {
+  return AVATARS.some(avatar => avatar.path === path);
+}
+
+
+function loadSavedAvatar() {
+  try {
+    const savedAvatar = localStorage.getItem(AVATAR_STORAGE_KEY);
+
+    selectedAvatar = isValidAvatar(savedAvatar)
+      ? savedAvatar
+      : DEFAULT_AVATAR;
+
+  } catch (error) {
+    console.warn("Não foi possível carregar o avatar:", error);
+    selectedAvatar = DEFAULT_AVATAR;
+  }
+
+  temporaryAvatar = selectedAvatar;
+
+  updateProfileAvatar();
+}
+
+
+function saveSelectedAvatar() {
+  try {
+    localStorage.setItem(
+      AVATAR_STORAGE_KEY,
+      selectedAvatar
+    );
+
+    return true;
+
+  } catch (error) {
+    console.warn("Não foi possível salvar o avatar:", error);
+    return false;
+  }
+}
+
+
+function setImageWithFallback(image, path) {
+  if (!image) return;
+
+  image.onerror = () => {
+    image.onerror = null;
+
+    if (path !== DEFAULT_AVATAR) {
+      image.src = DEFAULT_AVATAR;
+    } else {
+      image.style.display = "none";
+    }
+  };
+
+  image.style.display = "";
+  image.src = `./${path}`;
+}
+
+
+function updateProfileAvatar() {
+  if (elements.currentAvatar) {
+    setImageWithFallback(
+      elements.currentAvatar,
+      selectedAvatar
+    );
+  }
+
+  if (currentState) {
+    renderPlayers(currentState);
+  }
+}
+
+
+function updateAvatarPreview(path) {
+  temporaryAvatar = path;
+
+  if (elements.avatarPreview) {
+    setImageWithFallback(
+      elements.avatarPreview,
+      path
+    );
+  }
+
+  if (elements.avatarPreviewName) {
+    elements.avatarPreviewName.textContent =
+      getAvatarName(path);
+  }
+
+  if (elements.avatarSelectionStatus) {
+    elements.avatarSelectionStatus.textContent =
+      path === selectedAvatar
+        ? "Este é seu avatar atual."
+        : "Nova imagem selecionada. Confirme para salvar.";
+  }
+
+  if (elements.confirmAvatarBtn) {
+    elements.confirmAvatarBtn.disabled = false;
+  }
+
+  elements.avatarGrid?.querySelectorAll(".avatar-option").forEach(option => {
+    const isSelected = option.dataset.avatar === path;
+
+    option.classList.toggle("selected", isSelected);
+    option.setAttribute(
+      "aria-pressed",
+      String(isSelected)
+    );
+  });
+}
+
+
+function renderAvatarGallery() {
+  if (!elements.avatarGrid) return;
+
+  elements.avatarGrid.innerHTML = "";
+
+  AVATARS.forEach(avatar => {
+    const option = document.createElement("button");
+
+    option.type = "button";
+    option.className = "avatar-option";
+    option.dataset.avatar = avatar.path;
+    option.setAttribute(
+      "aria-label",
+      `Selecionar avatar ${avatar.name}`
+    );
+
+    const image = document.createElement("img");
+
+    image.src = `./${avatar.path}`;
+    image.alt = avatar.name;
+    image.loading = "lazy";
+
+    image.onerror = () => {
+      image.onerror = null;
+      image.style.opacity = "0.25";
+      option.classList.add("avatar-unavailable");
+    };
+
+    const label = document.createElement("span");
+
+    label.textContent = avatar.name;
+
+    option.append(image, label);
+
+    option.addEventListener("click", () => {
+      updateAvatarPreview(avatar.path);
+      playSound("click");
+    });
+
+    elements.avatarGrid.appendChild(option);
+  });
+
+  updateAvatarPreview(selectedAvatar);
+}
+
+
+function openAvatarModal() {
+  if (!elements.avatarOverlay) return;
+
+  temporaryAvatar = selectedAvatar;
+
+  renderAvatarGallery();
+  updateAvatarPreview(selectedAvatar);
+
+  elements.avatarOverlay.hidden = false;
+
+  elements.closeAvatarModal?.focus();
+}
+
+
+function closeAvatarModal() {
+  if (!elements.avatarOverlay) return;
+
+  temporaryAvatar = selectedAvatar;
+  elements.avatarOverlay.hidden = true;
+}
+
+
+function cancelAvatarSelection() {
+  temporaryAvatar = selectedAvatar;
+
+  closeAvatarModal();
+}
+
+
+function confirmAvatarSelection() {
+  if (!isValidAvatar(temporaryAvatar)) {
+    showToast("Selecione um avatar válido.");
+    return;
+  }
+
+  selectedAvatar = temporaryAvatar;
+
+  const saved = saveSelectedAvatar();
+
+  updateProfileAvatar();
+  closeAvatarModal();
+
+  playSound("confirm");
+
+  showToast(
+    saved
+      ? "Avatar atualizado com sucesso."
+      : "Avatar atualizado nesta sessão."
+  );
+}
+
+
+function setupAvatarControls() {
+  loadSavedAvatar();
+
+  renderAvatarGallery();
+
+  elements.avatarBtn?.addEventListener(
+    "click",
+    openAvatarModal
+  );
+
+  elements.closeAvatarModal?.addEventListener(
+    "click",
+    cancelAvatarSelection
+  );
+
+  elements.cancelAvatarBtn?.addEventListener(
+    "click",
+    cancelAvatarSelection
+  );
+
+  elements.confirmAvatarBtn?.addEventListener(
+    "click",
+    confirmAvatarSelection
+  );
+
+  elements.avatarOverlay?.addEventListener("click", event => {
+    if (event.target === elements.avatarOverlay) {
+      cancelAvatarSelection();
+    }
+  });
 }
 
 
@@ -362,7 +665,32 @@ function createPlayerSeat(player, index, state) {
 
   const avatar = document.createElement("div");
   avatar.className = "player-avatar";
-  avatar.textContent = getInitials(player.name);
+
+  if (isHuman) {
+    const avatarImage = document.createElement("img");
+
+    avatarImage.className = "player-avatar-image";
+    avatarImage.alt = "Seu avatar";
+    avatarImage.draggable = false;
+
+    setImageWithFallback(
+      avatarImage,
+      selectedAvatar
+    );
+
+    avatarImage.onerror = () => {
+      avatarImage.onerror = null;
+      avatarImage.remove();
+      avatar.classList.remove("has-image");
+      avatar.textContent = getInitials(player.name);
+    };
+
+    avatar.classList.add("has-image");
+    avatar.appendChild(avatarImage);
+
+  } else {
+    avatar.textContent = getInitials(player.name);
+  }
 
   const name = document.createElement("div");
   name.className = "player-name";
@@ -1193,6 +1521,10 @@ function setupControls() {
   document.addEventListener("keydown", event => {
     if (event.key === "Escape") {
       closeMenu();
+
+      if (elements.avatarOverlay && !elements.avatarOverlay.hidden) {
+        cancelAvatarSelection();
+      }
     }
   });
 
@@ -1268,6 +1600,8 @@ function boot() {
   console.log("Royal Flush — inicializando...");
 
   setupControls();
+
+  setupAvatarControls();
 
   initializeEngine();
 
