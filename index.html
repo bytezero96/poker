@@ -61,6 +61,22 @@
 
     <div class="topbar-right">
 
+      <!-- PLAYER AVATAR BUTTON -->
+      <button
+        class="profile-button"
+        id="avatarBtn"
+        type="button"
+        aria-label="Escolher avatar"
+        title="Escolher avatar"
+      >
+        <img
+          id="currentAvatar"
+          src="./assets/avatars/beauty.png"
+          alt="Avatar do jogador"
+        >
+        <span>PERFIL</span>
+      </button>
+
       <div class="header-pot">
 
         <span class="pot-caption">POTE ATUAL</span>
@@ -539,6 +555,91 @@
 
   <!-- TOAST -->
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+
+  <!-- AVATAR SELECTION -->
+  <div class="avatar-overlay" id="avatarOverlay" hidden>
+
+    <section
+      class="avatar-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="avatarModalTitle"
+    >
+
+      <header class="avatar-modal-header">
+
+        <div>
+          <span class="section-eyebrow">PLAYER PROFILE</span>
+          <h2 id="avatarModalTitle">Escolha seu avatar</h2>
+          <p>Selecione a imagem que representará você na mesa.</p>
+        </div>
+
+        <button
+          class="icon-button"
+          id="closeAvatarModal"
+          type="button"
+          aria-label="Fechar galeria"
+        >
+          ✕
+        </button>
+
+      </header>
+
+
+      <div class="avatar-preview">
+
+        <img
+          id="avatarPreview"
+          src="./assets/avatars/beauty.png"
+          alt="Pré-visualização do avatar"
+        >
+
+        <div class="avatar-preview-info">
+          <span>AVATAR SELECIONADO</span>
+          <strong id="avatarPreviewName">Beauty</strong>
+        </div>
+
+      </div>
+
+
+      <div class="avatar-grid" id="avatarGrid">
+        <!-- Os 13 avatares serão carregados pelo main.js -->
+      </div>
+
+
+      <footer class="avatar-modal-footer">
+
+        <span id="avatarSelectionStatus">
+          Escolha um avatar para seu perfil.
+        </span>
+
+        <div class="avatar-modal-actions">
+
+          <button
+            class="avatar-cancel-button"
+            id="cancelAvatarBtn"
+            type="button"
+          >
+            Cancelar
+          </button>
+
+          <button
+            class="avatar-confirm-button"
+            id="confirmAvatarBtn"
+            type="button"
+            disabled
+          >
+            Confirmar escolha
+          </button>
+
+        </div>
+
+      </footer>
+
+    </section>
+
+  </div>
 
 
   <!-- MENU OVERLAY -->
