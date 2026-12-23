@@ -936,3 +936,14 @@ document.addEventListener("DOMContentLoaded", () => {
   addMessage("Mesa preparada. Boa sorte!", true);
   startHand();
 });
+/* =========================================================
+   RETURN TO LOBBY
+========================================================= */
+
+const lobbyReturnButton = document.getElementById("lobbyReturnButton");
+
+if (lobbyReturnButton) {
+  lobbyReturnButton.addEventListener("click", () => {
+    window.location.href = "lobby.html";
+  });
+}
