@@ -31,7 +31,6 @@ const AVATARS = [
 ];
 
 const DEFAULT_AVATAR = "cyberpremium.png";
-const LOGIN_URL = "login.html";
 
 let currentProfile = null;
 let profileLoading = false;
@@ -42,16 +41,16 @@ let authInitialized = false;
    ========================================================= */
 
 function formatChips(value) {
-  const amount = Number(value);
+  const chips = Number(value);
 
   return Math.max(
     0,
-    Number.isFinite(amount) ? amount : 0
+    Number.isFinite(chips) ? Math.floor(chips) : 0
   ).toLocaleString("pt-BR");
 }
 
 function escapeHTML(value) {
-  return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+  return String(value).replace(/[&<>"']/g, (char) => ({
     "&": "&amp;",
     "<": "&lt;",
     ">": "&gt;",
@@ -70,25 +69,17 @@ function normalizeAvatar(value) {
     : DEFAULT_AVATAR;
 }
 
-function avatarPath(value) {
-  return `assets/avatars/${normalizeAvatar(value)}`;
+function avatarPath(filename) {
+  return `assets/avatars/${normalizeAvatar(filename)}`;
 }
 
-function getDisplayName(profile = currentProfile) {
-  return profile?.displayName?.trim() || "Jogador";
-}
-
-function getAccountDescription(profile) {
-  if (profile?.email) return profile.email;
-
-  return profile?.isGuest
-    ? "Conta de visitante"
-    : "Conta Royal Flush";
+function getPlayerName() {
+  return currentProfile?.displayName || "Jogador";
 }
 
 /* =========================================================
    SALDO
-   Atualiza apenas o saldo da conta.
+   Atualiza somente o saldo persistido.
    Não altera o stack temporário da mesa.
    ========================================================= */
 
@@ -126,18 +117,16 @@ function updateHumanIdentity(profile) {
   const nameElement = document.getElementById("humanName");
   const avatarElement = document.getElementById("humanAvatar");
 
+  const displayName = profile.displayName || "Você";
+  const avatar = avatarPath(profile.avatar);
+
   if (nameElement) {
-    nameElement.textContent = getDisplayName(profile);
+    nameElement.textContent = displayName;
   }
 
   if (avatarElement) {
-    avatarElement.src = avatarPath(profile.avatar);
-    avatarElement.alt = getDisplayName(profile);
-
-    avatarElement.onerror = () => {
-      avatarElement.onerror = null;
-      avatarElement.src = avatarPath(DEFAULT_AVATAR);
-    };
+    avatarElement.src = avatar;
+    avatarElement.alt = displayName;
   }
 }
 
@@ -152,14 +141,6 @@ function createProfileButton(profile) {
 
   if (!header) return;
 
-  // Remove controles antigos que poderiam duplicar
-  // o botão dinâmico de perfil.
-  header.querySelectorAll(".profile-open-button").forEach((item) => {
-    if (item.id !== "profileOpenButton") {
-      item.remove();
-    }
-  });
-
   let button = document.getElementById("profileOpenButton");
 
   if (!button) {
@@ -172,10 +153,9 @@ function createProfileButton(profile) {
     header.appendChild(button);
   }
 
-  const name = getDisplayName(profile);
+  const name = profile.displayName || "Jogador";
 
   button.setAttribute("aria-label", "Abrir meu perfil");
-  button.setAttribute("title", "Meu perfil");
 
   button.innerHTML = `
     <img
@@ -189,27 +169,15 @@ function createProfileButton(profile) {
     </span>
   `;
 
-  const image = button.querySelector("img");
-
-  if (image) {
-    image.onerror = () => {
-      image.onerror = null;
-      image.src = avatarPath(DEFAULT_AVATAR);
-    };
-  }
-
-  // Substitui o evento anterior sem acumular listeners.
   button.onclick = openProfileModal;
 }
 
 /* =========================================================
-   CRIAÇÃO DO MODAL
+   MODAL
    ========================================================= */
 
 function createModal() {
-  if (document.getElementById("playerProfileModal")) {
-    return;
-  }
+  if (document.getElementById("playerProfileModal")) return;
 
   const modal = document.createElement("div");
 
@@ -233,19 +201,13 @@ function createModal() {
       </button>
 
       <div class="player-profile-heading">
-
-        <span class="profile-eyebrow">
-          ROYAL FLUSH
-        </span>
+        <span class="profile-eyebrow">ROYAL FLUSH</span>
 
         <h2 id="playerProfileTitle">
           Meu perfil
         </h2>
 
-        <p>
-          Gerencie sua identidade na mesa.
-        </p>
-
+        <p>Gerencie sua identidade na mesa.</p>
       </div>
 
       <div class="player-profile-identity">
@@ -257,13 +219,8 @@ function createModal() {
         >
 
         <div>
-          <strong id="profilePreviewName">
-            Jogador
-          </strong>
-
-          <span id="profilePreviewEmail">
-            Conta Royal Flush
-          </span>
+          <strong id="profilePreviewName">Jogador</strong>
+          <span id="profilePreviewEmail">Conta Royal Flush</span>
         </div>
 
       </div>
@@ -282,7 +239,6 @@ function createModal() {
         maxlength="24"
         minlength="2"
         autocomplete="nickname"
-        placeholder="Digite seu nome"
       >
 
       <span class="profile-field-label">
@@ -295,23 +251,18 @@ function createModal() {
       ></div>
 
       <div class="profile-balance-card">
-
         <span>SEU SALDO</span>
 
         <strong id="profileCurrentBalance">
-          0
+          10.000
         </strong>
 
-        <small>
-          Fichas disponíveis
-        </small>
-
+        <small>Fichas disponíveis</small>
       </div>
 
       <p
         id="profileSaveMessage"
         class="profile-save-message"
-        role="status"
         aria-live="polite"
       ></p>
 
@@ -334,19 +285,6 @@ function createModal() {
   modal.addEventListener("click", (event) => {
     if (event.target === modal) {
       closeProfileModal();
-    }
-  });
-
-  const nameInput = document.getElementById("profileDisplayName");
-
-  nameInput.addEventListener("input", () => {
-    const previewName = document.getElementById(
-      "profilePreviewName"
-    );
-
-    if (previewName) {
-      previewName.textContent =
-        nameInput.value.trim() || "Jogador";
     }
   });
 
@@ -381,18 +319,11 @@ function createAvatarOptions() {
       `Selecionar avatar ${filename.replace(".png", "")}`
     );
 
-    button.setAttribute("aria-pressed", "false");
-
     const image = document.createElement("img");
 
     image.src = avatarPath(filename);
     image.alt = "";
     image.loading = "lazy";
-
-    image.onerror = () => {
-      image.onerror = null;
-      image.src = avatarPath(DEFAULT_AVATAR);
-    };
 
     button.appendChild(image);
 
@@ -433,50 +364,36 @@ function openProfileModal() {
 
   createModal();
 
-  const name = getDisplayName(currentProfile);
+  const nameInput = document.getElementById("profileDisplayName");
+  const previewName = document.getElementById("profilePreviewName");
+  const previewEmail = document.getElementById("profilePreviewEmail");
+  const balance = document.getElementById("profileCurrentBalance");
+  const message = document.getElementById("profileSaveMessage");
+  const modal = document.getElementById("playerProfileModal");
 
-  const nameInput = document.getElementById(
-    "profileDisplayName"
-  );
-
-  const previewName = document.getElementById(
-    "profilePreviewName"
-  );
-
-  const previewEmail = document.getElementById(
-    "profilePreviewEmail"
-  );
-
-  const balance = document.getElementById(
-    "profileCurrentBalance"
-  );
-
-  const message = document.getElementById(
-    "profileSaveMessage"
-  );
+  if (!nameInput || !previewName || !previewEmail || !balance || !modal) {
+    return;
+  }
 
   nameInput.value = currentProfile.displayName || "";
 
-  previewName.textContent = name;
+  previewName.textContent = getPlayerName();
 
   previewEmail.textContent =
-    getAccountDescription(currentProfile);
+    currentProfile.email || "Conta de visitante";
 
   balance.textContent = formatChips(currentProfile.chips);
 
-  message.textContent = "";
-
   selectAvatar(currentProfile.avatar);
 
-  const modal = document.getElementById("playerProfileModal");
+  if (message) {
+    message.textContent = "";
+    message.className = "profile-save-message";
+  }
 
   modal.classList.add("active");
 
-  // Evita que o clique no botão de perfil deixe o foco
-  // perdido atrás do modal.
-  requestAnimationFrame(() => {
-    nameInput.focus();
-  });
+  nameInput.focus();
 }
 
 /* =========================================================
@@ -484,11 +401,8 @@ function openProfileModal() {
    ========================================================= */
 
 function closeProfileModal() {
-  const modal = document.getElementById("playerProfileModal");
-
-  if (!modal) return;
-
-  modal.classList.remove("active");
+  document.getElementById("playerProfileModal")
+    ?.classList.remove("active");
 }
 
 function handleEscape(event) {
@@ -500,8 +414,6 @@ function handleEscape(event) {
   }
 }
 
-document.addEventListener("keydown", handleEscape);
-
 /* =========================================================
    SALVAR PERFIL
    ========================================================= */
@@ -511,22 +423,22 @@ async function saveProfile() {
 
   const button = document.getElementById("profileSaveButton");
   const message = document.getElementById("profileSaveMessage");
-
   const nameInput = document.getElementById("profileDisplayName");
+
+  if (!button || !message || !nameInput) return;
 
   const displayName = nameInput.value.trim();
 
   const selectedAvatar = normalizeAvatar(
-    document.querySelector(
-      ".profile-avatar-option.selected"
-    )?.dataset.avatar
+    document.querySelector(".profile-avatar-option.selected")
+      ?.dataset.avatar
   );
 
   if (displayName.length < 2) {
     message.textContent =
       "Informe um nome com pelo menos 2 caracteres.";
 
-    nameInput.focus();
+    message.classList.add("error");
     return;
   }
 
@@ -534,7 +446,7 @@ async function saveProfile() {
     message.textContent =
       "O nome pode ter no máximo 24 caracteres.";
 
-    nameInput.focus();
+    message.classList.add("error");
     return;
   }
 
@@ -542,19 +454,26 @@ async function saveProfile() {
 
   button.disabled = true;
   button.textContent = "Salvando...";
+
   message.textContent = "";
+  message.classList.remove("error", "success");
 
   try {
-    // Salva os dados principais no Firestore.
+    // Salva primeiro no Firestore.
     const updatedProfile = await updatePlayerProfile({
       displayName,
       avatar: selectedAvatar
     });
 
-    currentProfile = updatedProfile;
+    currentProfile = {
+      ...currentProfile,
+      ...updatedProfile,
+      displayName,
+      avatar: selectedAvatar
+    };
 
-    // Sincroniza o nome no Firebase Authentication.
-    // A foto também fica registrada no Auth como referência.
+    // Sincroniza o nome e a foto no Firebase Authentication.
+    // A gravação no Firestore permanece válida se o Auth falhar.
     if (auth.currentUser) {
       try {
         await updateProfile(auth.currentUser, {
@@ -563,35 +482,46 @@ async function saveProfile() {
         });
       } catch (authError) {
         console.warn(
-          "Não foi possível sincronizar o perfil no Authentication:",
+          "Perfil salvo no Firestore, mas não sincronizado no Auth:",
           authError
         );
       }
     }
 
-    // Atualiza o cabeçalho, o saldo e a identidade da mesa.
     refreshProfileUI();
 
-    document.getElementById("profilePreviewName").textContent =
-      displayName;
+    const previewName = document.getElementById("profilePreviewName");
+    const previewEmail = document.getElementById("profilePreviewEmail");
+    const previewBalance = document.getElementById("profileCurrentBalance");
+    const previewAvatar = document.getElementById("profilePreviewAvatar");
 
-    document.getElementById("profilePreviewEmail").textContent =
-      getAccountDescription(currentProfile);
+    if (previewName) {
+      previewName.textContent = displayName;
+    }
 
-    document.getElementById("profilePreviewAvatar").src =
-      avatarPath(selectedAvatar);
+    if (previewEmail) {
+      previewEmail.textContent =
+        currentProfile.email || "Conta de visitante";
+    }
 
-    document.getElementById("profileCurrentBalance").textContent =
-      formatChips(currentProfile.chips);
+    if (previewBalance) {
+      previewBalance.textContent = formatChips(currentProfile.chips);
+    }
 
-    message.textContent =
-      "Perfil atualizado com sucesso.";
+    if (previewAvatar) {
+      previewAvatar.src = avatarPath(selectedAvatar);
+    }
+
+    message.textContent = "Perfil atualizado com sucesso.";
+    message.classList.add("success");
 
   } catch (error) {
     console.error("Erro ao salvar perfil:", error);
 
     message.textContent =
       "Não foi possível salvar. Tente novamente.";
+
+    message.classList.add("error");
 
   } finally {
     profileLoading = false;
@@ -614,6 +544,23 @@ function refreshProfileUI() {
 }
 
 /* =========================================================
+   SINCRONIZAÇÃO DO SALDO COM A MESA
+   Recebe o saldo atualizado pelo game.js após cada mão.
+   ========================================================= */
+
+window.addEventListener("royalflush:balance-updated", (event) => {
+  const chips = Number(event.detail?.chips);
+
+  if (!Number.isFinite(chips) || chips < 0 || !currentProfile) {
+    return;
+  }
+
+  currentProfile.chips = Math.floor(chips);
+
+  refreshProfileUI();
+});
+
+/* =========================================================
    AUTENTICAÇÃO E CARREGAMENTO
    ========================================================= */
 
@@ -622,27 +569,47 @@ onAuthStateChanged(auth, async (user) => {
     currentProfile = null;
 
     if (authInitialized) {
-      window.location.replace(LOGIN_URL);
+      window.location.href = "login.html";
     }
 
+    authInitialized = true;
     return;
   }
 
   authInitialized = true;
 
   try {
-    currentProfile = await getPlayerProfile();
+    const profile = await getPlayerProfile();
+
+    if (!profile) {
+      throw new Error("Perfil do jogador não encontrado.");
+    }
+
+    currentProfile = {
+      ...profile,
+      displayName: profile.displayName || user.displayName || "Jogador",
+      email: profile.email || user.email || "",
+      avatar: normalizeAvatar(profile.avatar || user.photoURL),
+      chips: Math.max(0, Math.floor(Number(profile.chips) || 0))
+    };
 
     refreshProfileUI();
     createModal();
 
   } catch (error) {
-    console.error(
-      "Erro ao carregar perfil do jogador:",
-      error
-    );
+    console.error("Erro ao carregar perfil do jogador:", error);
 
-    // Não redireciona automaticamente em falhas temporárias
-    // de rede ou leitura do Firestore.
+    const message = document.getElementById("profileSaveMessage");
+
+    if (message) {
+      message.textContent =
+        "Não foi possível carregar os dados do perfil.";
+    }
   }
 });
+
+/* =========================================================
+   EVENTOS GLOBAIS
+   ========================================================= */
+
+document.addEventListener("keydown", handleEscape);
