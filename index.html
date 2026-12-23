@@ -2,113 +2,158 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Royal Flush Poker | Mesa</title>
-    <link rel="stylesheet" href="css/game.css">
-    <script src="js/game.js" defer></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#080d12">
+  <title>Royal Flush Poker | Mesa</title>
+  <link rel="stylesheet" href="css/game.css">
+  <script src="js/game.js" defer></script>
 </head>
 <body>
 
-    <header class="topbar">
-        <div class="brand">
-            <span class="brand-icon">♠</span>
-            <span>ROYAL FLUSH <small>POKER</small></span>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-icon">♠</span>
+      <span>ROYAL FLUSH <small>POKER</small></span>
+    </div>
+
+    <button class="lobby-button" id="newGameButton" type="button">↻ Nova mesa</button>
+
+    <div class="topbar-right">
+      <span class="balance">🪙 <span id="headerBalance">24.580</span></span>
+      <span class="profile">Jogador VIP</span>
+    </div>
+  </header>
+
+  <main class="game">
+    <div class="table-info">
+      MESA #042 · TEXAS HOLD'EM · BLINDS 100/200
+      <span id="handNumber"> · MÃO 1</span>
+    </div>
+
+    <section class="table-area" aria-label="Mesa de pôquer">
+      <img class="poker-table"
+           src="assets/images/poker-table.png"
+           alt="Mesa de pôquer">
+
+      <div class="seat seat-1" id="seat-1">
+        <img class="avatar" src="assets/avatars/beauty.png" alt="Elena">
+        <div class="player-info">
+          <strong>Elena</strong>
+          <small class="player-stack">18.900</small>
+          <span class="player-status"></span>
         </div>
+        <div class="player-cards"></div>
+        <span class="player-bet"></span>
+        <span class="turn-timer"></span>
+      </div>
 
-        <button class="lobby-button" type="button">‹ Lobby</button>
-
-        <div class="topbar-right">
-            <span class="balance">🪙 24.580</span>
-            <span class="profile">Jogador VIP</span>
+      <div class="seat seat-2" id="seat-2">
+        <img class="avatar" src="assets/avatars/peaky.png" alt="Dmitri">
+        <div class="player-info">
+          <strong>Dmitri</strong>
+          <small class="player-stack">8.700</small>
+          <span class="player-status"></span>
         </div>
-    </header>
+        <div class="player-cards"></div>
+        <span class="player-bet"></span>
+        <span class="turn-timer"></span>
+      </div>
 
-    <main class="game">
-        <div class="table-info">
-            MESA #042 · TEXAS HOLD'EM · BLINDS 100/200
+      <div class="seat seat-3" id="seat-3">
+        <img class="avatar" src="assets/avatars/cybergirl.png" alt="Sophia">
+        <div class="player-info">
+          <strong>Sophia</strong>
+          <small class="player-stack">31.450</small>
+          <span class="player-status"></span>
         </div>
+        <div class="player-cards"></div>
+        <span class="player-bet"></span>
+        <span class="turn-timer"></span>
+      </div>
 
-        <section class="table-area" aria-label="Mesa de pôquer">
-
-            <img class="poker-table"
-                 src="assets/images/poker-table.png"
-                 alt="Mesa de pôquer verde com bordas douradas">
-
-            <div class="seat seat-1">
-                <span class="avatar">E</span>
-                <div><strong>Elena</strong><small>18.900</small></div>
-            </div>
-
-            <div class="seat seat-2">
-                <span class="avatar">D</span>
-                <div><strong>Dmitri</strong><small>8.700</small></div>
-            </div>
-
-            <div class="seat seat-3">
-                <span class="avatar">S</span>
-                <div><strong>Sophia</strong><small>31.450</small></div>
-            </div>
-
-            <div class="seat seat-4">
-                <span class="avatar">K</span>
-                <div><strong>Kenji</strong><small>16.800</small></div>
-            </div>
-
-            <div class="seat seat-5">
-                <span class="avatar">M</span>
-                <div><strong>Marcus</strong><small>14.250</small></div>
-            </div>
-
-            <div class="community">
-                <div class="pot">POT: <span id="pot">12.500</span></div>
-                <div class="community-cards">
-                    <span class="card">10♠</span>
-                    <span class="card red">J♦</span>
-                    <span class="card red">Q♥</span>
-                    <span class="card">K♠</span>
-                    <span class="card">A♣</span>
-                </div>
-            </div>
-
-            <div class="local-player">
-                <div class="hand">
-                    <span class="card">A♠</span>
-                    <span class="card">J♠</span>
-                </div>
-                <div class="seat active">
-                    <span class="avatar">V</span>
-                    <div><strong>Você</strong><small>24.580</small></div>
-                </div>
-            </div>
-
-        </section>
-
-        <aside class="chat">
-            <strong>Chat da mesa</strong>
-            <div id="chatMessages" class="chat-messages">
-                <p>Dealer: Bem-vindos à mesa!</p>
-            </div>
-            <form id="chatForm">
-                <input id="chatInput" placeholder="Digite uma mensagem..."
-                       maxlength="200" required>
-                <button type="submit">➤</button>
-            </form>
-        </aside>
-    </main>
-
-    <footer class="controls">
-        <button class="fold" data-action="Fold">FOLD</button>
-        <button class="check" data-action="Check">CHECK</button>
-        <button class="call" data-action="Call">CALL</button>
-        <button class="raise" data-action="Raise">RAISE</button>
-        <button class="all-in" data-action="All-in">ALL-IN</button>
-        <div class="bet-control">
-            <label for="betAmount">Aposta: <span id="betValue">1.200</span></label>
-            <input id="betAmount" type="range"
-                   min="200" max="24580" step="100" value="1200">
+      <div class="seat seat-4" id="seat-4">
+        <img class="avatar" src="assets/avatars/cyberman.png" alt="Kenji">
+        <div class="player-info">
+          <strong>Kenji</strong>
+          <small class="player-stack">16.800</small>
+          <span class="player-status"></span>
         </div>
-    </footer>
+        <div class="player-cards"></div>
+        <span class="player-bet"></span>
+        <span class="turn-timer"></span>
+      </div>
+
+      <div class="seat seat-5" id="seat-5">
+        <img class="avatar" src="assets/avatars/richman.png" alt="Marcus">
+        <div class="player-info">
+          <strong>Marcus</strong>
+          <small class="player-stack">14.250</small>
+          <span class="player-status"></span>
+        </div>
+        <div class="player-cards"></div>
+        <span class="player-bet"></span>
+        <span class="turn-timer"></span>
+      </div>
+
+      <div class="community">
+        <div class="pot">POTE: <strong id="pot">0</strong></div>
+        <div class="community-cards" id="communityCards"></div>
+        <div class="hand-message" id="handMessage">Aguardando início da mão...</div>
+      </div>
+
+      <div class="local-player" id="seat-0">
+        <div class="hand player-cards" id="humanCards"></div>
+        <div class="seat active">
+          <img class="avatar" src="assets/avatars/cyberpremium.png" alt="Seu avatar">
+          <div class="player-info">
+            <strong>Você</strong>
+            <small class="player-stack" id="humanStack">24.580</small>
+            <span class="player-status" id="humanStatus"></span>
+          </div>
+          <span class="turn-timer" id="humanTimer"></span>
+        </div>
+      </div>
+    </section>
+
+    <aside class="chat">
+      <strong>Chat da mesa</strong>
+      <div id="chatMessages" class="chat-messages">
+        <p class="system-message">Dealer: Bem-vindos à mesa!</p>
+      </div>
+      <form id="chatForm">
+        <input id="chatInput" placeholder="Digite uma mensagem..."
+               maxlength="200" autocomplete="off" required>
+        <button type="submit" aria-label="Enviar mensagem">➤</button>
+      </form>
+    </aside>
+  </main>
+
+  <footer class="controls">
+    <div class="action-buttons">
+      <button class="fold" data-action="fold">FOLD</button>
+      <button class="check" data-action="check">CHECK</button>
+      <button class="call" data-action="call">CALL</button>
+      <button class="raise" data-action="raise">RAISE</button>
+      <button class="all-in" data-action="allin">ALL-IN</button>
+    </div>
+
+    <div class="bet-control">
+      <label for="betAmount">
+        Aposta: <strong id="betValue">400</strong>
+      </label>
+      <input id="betAmount" type="range" min="400" max="24580"
+             step="100" value="400">
+      <div class="bet-limits">
+        <span id="betMin">Mín. 400</span>
+        <span id="betMax">Máx. 24.580</span>
+      </div>
+    </div>
+
+    <div class="turn-indicator" id="turnIndicator">
+      Preparando mesa...
+    </div>
+  </footer>
 
 </body>
 </html>
