@@ -20,6 +20,9 @@
     <button class="lobby-button" id="newGameButton" type="button">↻ Nova mesa</button>
 
     <div class="topbar-right">
+      <button class="hands-button" id="handRankingButton" type="button">
+        ♠ MÃOS
+      </button>
       <span class="balance">🪙 <span id="headerBalance">24.580</span></span>
       <span class="profile">Jogador VIP</span>
     </div>
@@ -154,6 +157,110 @@
       Preparando mesa...
     </div>
   </footer>
+
+  <!-- MODAL: CLASSIFICAÇÃO DAS MÃOS -->
+  <dialog class="hands-modal" id="handRankingModal" aria-labelledby="handsTitle">
+    <div class="hands-modal-content">
+      <header class="hands-modal-header">
+        <div>
+          <span class="hands-eyebrow">GUIA DO JOGADOR</span>
+          <h2 id="handsTitle">Mãos de pôquer</h2>
+          <p>Classificação das combinações no Texas Hold'em.</p>
+        </div>
+        <button class="hands-close" id="closeHandsModal"
+                type="button" aria-label="Fechar">×</button>
+      </header>
+
+      <div class="hands-list">
+        <article class="hand-ranking">
+          <span class="hand-rank">01</span>
+          <div><strong>Royal Flush</strong><p>10, J, Q, K e A do mesmo naipe.</p></div>
+          <span class="hand-example">10 J Q K A</span>
+        </article>
+
+        <article class="hand-ranking">
+          <span class="hand-rank">02</span>
+          <div><strong>Straight Flush</strong><p>Cinco cartas consecutivas do mesmo naipe.</p></div>
+          <span class="hand-example">5 6 7 8 9</span>
+        </article>
+
+        <article class="hand-ranking">
+          <span class="hand-rank">03</span>
+          <div><strong>Quadra</strong><p>Quatro cartas do mesmo valor.</p></div>
+          <span class="hand-example">A A A A</span>
+        </article>
+
+        <article class="hand-ranking">
+          <span class="hand-rank">04</span>
+          <div><strong>Full House</strong><p>Uma trinca e um par.</p></div>
+          <span class="hand-example">K K K 8 8</span>
+        </article>
+
+        <article class="hand-ranking">
+          <span class="hand-rank">05</span>
+          <div><strong>Flush</strong><p>Cinco cartas do mesmo naipe, sem sequência.</p></div>
+          <span class="hand-example">♠ ♠ ♠ ♠ ♠</span>
+        </article>
+
+        <article class="hand-ranking">
+          <span class="hand-rank">06</span>
+          <div><strong>Sequência</strong><p>Cinco cartas em ordem consecutiva.</p></div>
+          <span class="hand-example">4 5 6 7 8</span>
+        </article>
+
+        <article class="hand-ranking">
+          <span class="hand-rank">07</span>
+          <div><strong>Trinca</strong><p>Três cartas do mesmo valor.</p></div>
+          <span class="hand-example">Q Q Q</span>
+        </article>
+
+        <article class="hand-ranking">
+          <span class="hand-rank">08</span>
+          <div><strong>Dois pares</strong><p>Dois pares de valores diferentes.</p></div>
+          <span class="hand-example">J J 7 7</span>
+        </article>
+
+        <article class="hand-ranking">
+          <span class="hand-rank">09</span>
+          <div><strong>Um par</strong><p>Duas cartas do mesmo valor.</p></div>
+          <span class="hand-example">A A</span>
+        </article>
+
+        <article class="hand-ranking">
+          <span class="hand-rank">10</span>
+          <div><strong>Carta alta</strong><p>Nenhuma combinação. Vale a carta mais alta.</p></div>
+          <span class="hand-example">A K Q 9 4</span>
+        </article>
+      </div>
+
+      <footer class="hands-modal-footer">
+        <span>ROYAL FLUSH <b>♠</b> POKER</span>
+        <span>Ordem da mais forte para a mais fraca</span>
+      </footer>
+    </div>
+  </dialog>
+
+  <script>
+    (() => {
+      const modal = document.getElementById("handRankingModal");
+      const openButton = document.getElementById("handRankingButton");
+      const closeButton = document.getElementById("closeHandsModal");
+
+      if (!modal || !openButton || !closeButton) return;
+
+      openButton.addEventListener("click", () => {
+        if (!modal.open) modal.showModal();
+      });
+
+      closeButton.addEventListener("click", () => {
+        modal.close();
+      });
+
+      modal.addEventListener("click", (event) => {
+        if (event.target === modal) modal.close();
+      });
+    })();
+  </script>
 
 </body>
 </html>
