@@ -1980,3 +1980,44 @@ img {
     flex-basis: 30px;
   }
 }
+/* =========================================================
+   RETURN TO LOBBY
+========================================================= */
+
+.lobby-return-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 15px;
+
+  background: rgba(198, 161, 91, 0.08);
+  border: 1px solid rgba(198, 161, 91, 0.35);
+  border-radius: 7px;
+
+  color: #e5ca8a;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+
+  cursor: pointer;
+  transition: all .2s ease;
+}
+
+.lobby-return-button:hover {
+  background: rgba(198, 161, 91, 0.18);
+  border-color: #c6a15b;
+  transform: translateY(-1px);
+}
+
+.lobby-return-button span:first-child {
+  font-size: 17px;
+}
+
+@media (max-width: 600px) {
+  .lobby-return-button {
+    padding: 8px 10px;
+    gap: 5px;
+    font-size: 11px;
+  }
+}
