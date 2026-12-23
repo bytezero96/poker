@@ -1,0 +1,372 @@
+
+* {
+    box-sizing: border-box;
+}
+
+:root {
+    --gold: #e6bf70;
+    --panel: rgba(17, 29, 42, 0.94);
+    --border: #43515f;
+    --text: #f1f5f9;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: Arial, sans-serif;
+    color: var(--text);
+    background: #0b1320 url("../assets/images/background.jpeg")
+                center center / cover fixed no-repeat;
+    display: flex;
+    flex-direction: column;
+}
+
+button, input {
+    font: inherit;
+}
+
+button {
+    cursor: pointer;
+    color: inherit;
+}
+
+.topbar {
+    min-height: 64px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 8px 24px;
+    background: #101a26;
+    border-bottom: 1px solid var(--border);
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--gold);
+    font-family: Georgia, serif;
+    font-weight: bold;
+    letter-spacing: 2px;
+}
+
+.brand-icon {
+    font-size: 38px;
+}
+
+.brand small {
+    display: block;
+    text-align: center;
+    font-size: 10px;
+    letter-spacing: 5px;
+}
+
+.lobby-button, .balance, .profile {
+    padding: 9px 14px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: #202d3b;
+}
+
+.topbar-right {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.balance {
+    color: var(--gold);
+}
+
+.game {
+    position: relative;
+    flex: 1;
+    min-height: 520px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 45px 0 55px;
+}
+
+.table-info {
+    position: absolute;
+    top: 12px;
+    left: 20px;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--panel);
+    font-size: 12px;
+    color: #cbd5e1;
+}
+
+.table-area {
+    position: relative;
+    width: min(76vw, 1100px);
+}
+
+.poker-table {
+    display: block;
+    width: 100%;
+    height: auto;
+    filter: drop-shadow(0 15px 22px rgba(0, 0, 0, 0.6));
+}
+
+.seat {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 6px 12px 6px 6px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--panel);
+    white-space: nowrap;
+    z-index: 2;
+}
+
+.seat strong, .seat small {
+    display: block;
+}
+
+.seat small {
+    margin-top: 3px;
+    color: var(--gold);
+    font-size: 15px;
+}
+
+.avatar {
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    border: 2px solid var(--gold);
+    border-radius: 50%;
+    background: #26394b;
+    font-size: 20px;
+    font-weight: bold;
+}
+
+.seat-1 {
+    top: 0;
+    left: 35%;
+    transform: translate(-50%, -45%);
+}
+
+.seat-2 {
+    top: 0;
+    left: 72%;
+    transform: translate(-50%, -45%);
+}
+
+.seat-3 {
+    top: 47%;
+    right: 0;
+    transform: translate(15%, -50%);
+}
+
+.seat-4 {
+    bottom: 0;
+    right: 12%;
+    transform: translateY(45%);
+}
+
+.seat-5 {
+    top: 35%;
+    left: 0;
+    transform: translate(-15%, -50%);
+}
+
+.community {
+    position: absolute;
+    top: 45%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+}
+
+.pot {
+    padding: 6px 14px;
+    border: 1px solid var(--gold);
+    border-radius: 20px;
+    background: #123b31;
+    color: var(--gold);
+    font-weight: bold;
+}
+
+.community-cards, .hand {
+    display: flex;
+    gap: 5px;
+}
+
+.card {
+    width: clamp(32px, 4.4vw, 64px);
+    aspect-ratio: 0.7;
+    display: grid;
+    place-items: center;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #fffdf4;
+    color: #111827;
+    font-family: Georgia, serif;
+    font-size: clamp(18px, 2.2vw, 32px);
+    font-weight: bold;
+    box-shadow: 0 4px 7px #0006;
+}
+
+.card.red {
+    color: #b91c1c;
+}
+
+.local-player {
+    position: absolute;
+    bottom: -5%;
+    left: 50%;
+    transform: translate(-50%, 20%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    z-index: 3;
+}
+
+.local-player .seat {
+    position: static;
+}
+
+.active {
+    border: 2px solid var(--gold);
+    box-shadow: 0 0 14px #e6bf7055;
+}
+
+.chat {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    width: 230px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--panel);
+    font-size: 13px;
+}
+
+.chat strong {
+    color: var(--gold);
+}
+
+.chat-messages {
+    height: 75px;
+    overflow-y: auto;
+}
+
+.chat form {
+    display: flex;
+    gap: 4px;
+}
+
+.chat input {
+    width: 100%;
+    min-width: 0;
+    padding: 8px;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    background: #101a26;
+    color: white;
+}
+
+.chat button {
+    background: #26394b;
+    border: 0;
+    border-radius: 5px;
+}
+
+.controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 14px;
+    background: #101a26;
+    border-top: 1px solid var(--border);
+}
+
+.controls button {
+    min-width: 90px;
+    padding: 14px 18px;
+    border: 1px solid #ffffff30;
+    border-radius: 8px;
+    font-weight: bold;
+}
+
+.controls button:hover {
+    filter: brightness(1.2);
+}
+
+.fold { background: #782d36; }
+.check { background: #394654; }
+.call { background: #187a4d; }
+.raise { background: #c49a42; color: #201608; }
+.all-in { background: #ad252e; }
+
+.bet-control {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 13px;
+}
+
+.bet-control input {
+    accent-color: var(--gold);
+}
+
+@media (max-width: 900px) {
+    .game {
+        flex-direction: column;
+        gap: 25px;
+        padding: 65px 0 20px;
+    }
+
+    .table-area {
+        width: 88vw;
+    }
+
+    .chat {
+        position: static;
+        width: 90%;
+    }
+
+    .seat {
+        gap: 4px;
+        padding: 4px;
+        font-size: 11px;
+    }
+
+    .avatar {
+        width: 30px;
+        height: 30px;
+        font-size: 14px;
+    }
+
+    .seat small {
+        font-size: 11px;
+    }
+
+    .local-player {
+        bottom: -15%;
+    }
+
+    .topbar {
+        padding: 8px;
+        gap: 8px;
+    }
+
+    .profile {
+        display: none;
+    }
+}
