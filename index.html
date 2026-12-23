@@ -5,30 +5,24 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#080d12">
-
   <meta name="description" content="Royal Flush Poker — mesa de Texas Hold'em.">
 
   <title>Royal Flush Poker | Mesa</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-
-  <link
-    href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600;700&display=swap"
-    rel="stylesheet"
-  >
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="css/game.css">
+  <link rel="stylesheet" href="css/profile.css">
 
-  <script src="js/game.js" defer></script>
+  <script type="module" src="js/game.js"></script>
+  <script type="module" src="js/profile-ui.js"></script>
 </head>
 
 <body>
 
-  <!-- =====================================================
-       CABEÇALHO
-  ====================================================== -->
-
+  <!-- HEADER -->
   <header class="topbar">
 
     <div class="brand">
@@ -50,213 +44,205 @@
     <div class="topbar-right">
 
       <span class="balance">
-        🪙 <span id="headerBalance">24.580</span>
+        <span class="balance-icon">◈</span>
+        <span id="headerBalance">—</span>
       </span>
 
-      <span class="profile">Jogador VIP</span>
+      <!-- O botão de perfil será inserido pelo profile-ui.js -->
 
     </div>
 
   </header>
 
 
-  <!-- =====================================================
-       ÁREA PRINCIPAL DO JOGO
-  ====================================================== -->
-
+  <!-- GAME -->
   <main class="game">
 
-    <div class="table-info">
-      MESA #042 · TEXAS HOLD'EM · BLINDS 100/200
-      <span id="handNumber"> · MÃO 1</span>
-    </div>
+    <section class="table-area">
+
+      <div class="table">
+
+        <!-- MESA -->
+        <div class="table-felt">
+
+          <div class="table-brand">
+            ROYAL FLUSH
+            <span>PRIVATE POKER ROOM</span>
+          </div>
 
 
-    <!-- =================================================
-         MESA
-    ================================================== -->
+          <!-- POT -->
+          <div class="pot-area">
 
-    <section class="table-area" aria-label="Mesa de pôquer">
+            <span class="pot-label">POTE</span>
 
-      <img
-        class="poker-table"
-        src="assets/images/poker-table.png"
-        alt="Mesa de pôquer"
-      >
-
-
-      <!-- JOGADOR 1 -->
-
-      <div class="seat seat-1" id="seat-1">
-
-        <img
-          class="avatar"
-          src="assets/avatars/beauty.png"
-          alt="Elena"
-        >
-
-        <div class="player-info">
-          <strong>Elena</strong>
-          <small class="player-stack">18.900</small>
-          <span class="player-status"></span>
-        </div>
-
-        <div class="player-cards"></div>
-
-        <span class="player-bet"></span>
-        <span class="turn-timer"></span>
-
-      </div>
-
-
-      <!-- JOGADOR 2 -->
-
-      <div class="seat seat-2" id="seat-2">
-
-        <img
-          class="avatar"
-          src="assets/avatars/peaky.png"
-          alt="Dmitri"
-        >
-
-        <div class="player-info">
-          <strong>Dmitri</strong>
-          <small class="player-stack">8.700</small>
-          <span class="player-status"></span>
-        </div>
-
-        <div class="player-cards"></div>
-
-        <span class="player-bet"></span>
-        <span class="turn-timer"></span>
-
-      </div>
-
-
-      <!-- JOGADOR 3 -->
-
-      <div class="seat seat-3" id="seat-3">
-
-        <img
-          class="avatar"
-          src="assets/avatars/cybergirl.png"
-          alt="Sophia"
-        >
-
-        <div class="player-info">
-          <strong>Sophia</strong>
-          <small class="player-stack">31.450</small>
-          <span class="player-status"></span>
-        </div>
-
-        <div class="player-cards"></div>
-
-        <span class="player-bet"></span>
-        <span class="turn-timer"></span>
-
-      </div>
-
-
-      <!-- JOGADOR 4 -->
-
-      <div class="seat seat-4" id="seat-4">
-
-        <img
-          class="avatar"
-          src="assets/avatars/cyberman.png"
-          alt="Kenji"
-        >
-
-        <div class="player-info">
-          <strong>Kenji</strong>
-          <small class="player-stack">16.800</small>
-          <span class="player-status"></span>
-        </div>
-
-        <div class="player-cards"></div>
-
-        <span class="player-bet"></span>
-        <span class="turn-timer"></span>
-
-      </div>
-
-
-      <!-- JOGADOR 5 -->
-
-      <div class="seat seat-5" id="seat-5">
-
-        <img
-          class="avatar"
-          src="assets/avatars/richman.png"
-          alt="Marcus"
-        >
-
-        <div class="player-info">
-          <strong>Marcus</strong>
-          <small class="player-stack">14.250</small>
-          <span class="player-status"></span>
-        </div>
-
-        <div class="player-cards"></div>
-
-        <span class="player-bet"></span>
-        <span class="turn-timer"></span>
-
-      </div>
-
-
-      <!-- =================================================
-           CARTAS COMUNITÁRIAS E POTE
-      ================================================== -->
-
-      <div class="community">
-
-        <div class="pot">
-          POTE: <strong id="pot">0</strong>
-        </div>
-
-        <div
-          class="community-cards"
-          id="communityCards"
-          aria-label="Cartas comunitárias"
-        ></div>
-
-        <div class="hand-message" id="handMessage">
-          Aguardando início da mão...
-        </div>
-
-      </div>
-
-
-      <!-- =================================================
-           JOGADOR LOCAL
-      ================================================== -->
-
-      <div class="local-player" id="seat-0">
-
-        <div class="hand player-cards" id="humanCards"></div>
-
-        <div class="seat active">
-
-          <img
-            class="avatar"
-            src="assets/avatars/cyberpremium.png"
-            alt="Seu avatar"
-          >
-
-          <div class="player-info">
-
-            <strong>Você</strong>
-
-            <small class="player-stack" id="humanStack">
-              24.580
-            </small>
-
-            <span class="player-status" id="humanStatus"></span>
+            <div class="pot-value">
+              <span>◈</span>
+              <strong id="pot">0</strong>
+            </div>
 
           </div>
 
-          <span class="turn-timer" id="humanTimer"></span>
+
+          <!-- COMMUNITY CARDS -->
+          <div class="community-area">
+
+            <div class="community-cards" id="communityCards">
+
+              <div class="card-placeholder"></div>
+              <div class="card-placeholder"></div>
+              <div class="card-placeholder"></div>
+              <div class="card-placeholder"></div>
+              <div class="card-placeholder"></div>
+
+            </div>
+
+          </div>
+
+
+          <!-- HAND MESSAGE -->
+          <div class="hand-message" id="handMessage">
+            Mesa preparada. Boa sorte!
+          </div>
+
+
+          <!-- PLAYER 2 -->
+          <div class="player-seat seat-1" id="seat-1">
+
+            <div class="player-avatar">
+              <img src="assets/avatars/beauty.png" alt="Elena">
+              <span class="player-indicator"></span>
+            </div>
+
+            <div class="player-info">
+              <strong>Elena</strong>
+              <small class="player-stack">24.580</small>
+            </div>
+
+            <div class="player-cards"></div>
+            <div class="player-status"></div>
+
+          </div>
+
+
+          <!-- PLAYER 3 -->
+          <div class="player-seat seat-2" id="seat-2">
+
+            <div class="player-avatar">
+              <img src="assets/avatars/peaky.png" alt="Dmitri">
+              <span class="player-indicator"></span>
+            </div>
+
+            <div class="player-info">
+              <strong>Dmitri</strong>
+              <small class="player-stack">24.580</small>
+            </div>
+
+            <div class="player-cards"></div>
+            <div class="player-status"></div>
+
+          </div>
+
+
+          <!-- PLAYER 4 -->
+          <div class="player-seat seat-3" id="seat-3">
+
+            <div class="player-avatar">
+              <img src="assets/avatars/cybergirl.png" alt="Sophia">
+              <span class="player-indicator"></span>
+            </div>
+
+            <div class="player-info">
+              <strong>Sophia</strong>
+              <small class="player-stack">24.580</small>
+            </div>
+
+            <div class="player-cards"></div>
+            <div class="player-status"></div>
+
+          </div>
+
+
+          <!-- PLAYER 5 -->
+          <div class="player-seat seat-4" id="seat-4">
+
+            <div class="player-avatar">
+              <img src="assets/avatars/cyberman.png" alt="Kenji">
+              <span class="player-indicator"></span>
+            </div>
+
+            <div class="player-info">
+              <strong>Kenji</strong>
+              <small class="player-stack">24.580</small>
+            </div>
+
+            <div class="player-cards"></div>
+            <div class="player-status"></div>
+
+          </div>
+
+
+          <!-- PLAYER 6 -->
+          <div class="player-seat seat-5" id="seat-5">
+
+            <div class="player-avatar">
+              <img src="assets/avatars/richman.png" alt="Marcus">
+              <span class="player-indicator"></span>
+            </div>
+
+            <div class="player-info">
+              <strong>Marcus</strong>
+              <small class="player-stack">24.580</small>
+            </div>
+
+            <div class="player-cards"></div>
+            <div class="player-status"></div>
+
+          </div>
+
+
+          <!-- HUMAN PLAYER -->
+          <div class="player-seat human-seat seat-0" id="seat-0">
+
+            <div class="player-avatar">
+
+              <img
+                id="humanAvatar"
+                src="assets/avatars/cyberpremium.png"
+                alt="Seu avatar"
+              >
+
+              <span class="player-indicator"></span>
+
+            </div>
+
+            <div class="player-info">
+
+              <strong id="humanName">Você</strong>
+
+              <small class="player-stack" id="humanStack">
+                10.000
+              </small>
+
+            </div>
+
+            <div class="player-cards" id="humanCards"></div>
+
+            <div class="player-status" id="humanStatus"></div>
+
+            <div class="player-timer" id="humanTimer"></div>
+
+          </div>
+
+
+          <!-- DEALER / HAND NUMBER -->
+          <div class="table-footer">
+
+            <span id="handNumber">MÃO #1</span>
+
+            <span id="turnIndicator">AGUARDANDO</span>
+
+          </div>
 
         </div>
 
@@ -265,469 +251,258 @@
     </section>
 
 
-    <!-- =================================================
-         FERRAMENTA DE CLASSIFICAÇÃO DAS MÃOS
-    ================================================== -->
-
-    <div class="chat-tools">
-
-      <button
-        class="hands-button"
-        id="handRankingButton"
-        type="button"
-        aria-haspopup="dialog"
-        aria-controls="handRankingModal"
-      >
-        <span>♠</span> MÃOS DE PÔQUER
-      </button>
-
-    </div>
+    <!-- GAME SIDEBAR -->
+    <aside class="game-sidebar">
 
 
-    <!-- =================================================
-         CHAT DA MESA
-    ================================================== -->
+      <!-- ACTION PANEL -->
+      <section class="action-panel">
 
-    <aside class="chat">
+        <div class="panel-heading">
+          <span>AÇÕES</span>
+          <small>NO-LIMIT HOLD'EM</small>
+        </div>
 
-      <strong>Chat da mesa</strong>
 
-      <div id="chatMessages" class="chat-messages" aria-live="polite">
+        <div class="bet-control">
 
-        <p class="system-message">
-          Dealer: Bem-vindos à mesa!
-        </p>
+          <div class="bet-header">
+            <label for="betAmount">VALOR DA APOSTA</label>
+            <strong id="betValue">200</strong>
+          </div>
 
-      </div>
+          <input
+            type="range"
+            id="betAmount"
+            min="200"
+            max="24580"
+            step="100"
+            value="200"
+          >
 
-      <form id="chatForm">
+          <div class="bet-limits">
+            <span>Mín. <strong id="betMin">200</strong></span>
+            <span>Máx. <strong id="betMax">24.580</strong></span>
+          </div>
 
-        <input
-          id="chatInput"
-          type="text"
-          placeholder="Digite uma mensagem..."
-          maxlength="200"
-          autocomplete="off"
-          aria-label="Mensagem para o chat"
-          required
-        >
+        </div>
 
-        <button
-          type="submit"
-          aria-label="Enviar mensagem"
-        >
-          ➤
-        </button>
 
-      </form>
+        <div class="action-buttons">
+
+          <button class="action-button fold" data-action="fold">
+            Fold
+          </button>
+
+          <button class="action-button check" data-action="check">
+            Check
+          </button>
+
+          <button class="action-button call" data-action="call">
+            Call
+          </button>
+
+          <button class="action-button raise" data-action="raise">
+            Raise
+          </button>
+
+          <button class="action-button all-in" data-action="allin">
+            All-in
+          </button>
+
+        </div>
+
+      </section>
+
+
+      <!-- CHAT -->
+      <section class="chat-panel">
+
+        <div class="panel-heading">
+          <span>CHAT DA MESA</span>
+          <small>AO VIVO</small>
+        </div>
+
+        <div class="chat-messages" id="chatMessages">
+
+          <div class="chat-system-message">
+            Bem-vindo à mesa Royal Flush.
+          </div>
+
+        </div>
+
+        <form class="chat-form" id="chatForm">
+
+          <input
+            type="text"
+            id="chatInput"
+            placeholder="Digite uma mensagem..."
+            maxlength="120"
+            autocomplete="off"
+          >
+
+          <button type="submit" aria-label="Enviar mensagem">
+            ➤
+          </button>
+
+        </form>
+
+      </section>
+
+
+      <!-- TABLE INFORMATION -->
+      <section class="table-info">
+
+        <div class="panel-heading">
+          <span>INFORMAÇÕES</span>
+        </div>
+
+        <div class="table-info-row">
+          <span>Modalidade</span>
+          <strong>Texas Hold'em</strong>
+        </div>
+
+        <div class="table-info-row">
+          <span>Tipo</span>
+          <strong>No-Limit</strong>
+        </div>
+
+        <div class="table-info-row">
+          <span>Jogadores</span>
+          <strong>6 lugares</strong>
+        </div>
+
+        <div class="table-info-row">
+          <span>Blinds</span>
+          <strong>100 / 200</strong>
+        </div>
+
+      </section>
 
     </aside>
 
   </main>
 
 
-  <!-- =====================================================
-       CONTROLES DA PARTIDA
-  ====================================================== -->
+  <!-- HAND RANKING MODAL -->
+  <dialog id="handRankingModal" class="ranking-modal">
 
-  <footer class="controls">
-
-    <div class="action-buttons">
+    <div class="ranking-modal-content">
 
       <button
-        class="fold"
-        data-action="fold"
         type="button"
+        class="ranking-close"
+        id="closeRankingModal"
+        aria-label="Fechar"
       >
-        DESISTIR
+        ×
       </button>
 
-      <button
-        class="check"
-        data-action="check"
-        type="button"
-      >
-        PASSAR
-      </button>
+      <span class="ranking-eyebrow">
+        TEXAS HOLD'EM
+      </span>
 
-      <button
-        class="call"
-        data-action="call"
-        type="button"
-      >
-        PAGAR
-      </button>
+      <h2>Ranking de mãos</h2>
 
-      <button
-        class="raise"
-        data-action="raise"
-        type="button"
-      >
-        AUMENTAR
-      </button>
+      <p>
+        Conheça a hierarquia das combinações do poker.
+      </p>
 
-      <button
-        class="all-in"
-        data-action="allin"
-        type="button"
-      >
-        ALL-IN
-      </button>
+      <div class="ranking-list">
 
-    </div>
-
-
-    <!-- CONTROLE DE APOSTA -->
-
-    <div class="bet-control">
-
-      <label for="betAmount">
-        Aposta:
-        <strong id="betValue">400</strong>
-      </label>
-
-      <input
-        id="betAmount"
-        type="range"
-        min="400"
-        max="24580"
-        step="100"
-        value="400"
-      >
-
-      <div class="bet-limits">
-
-        <span id="betMin">Mín. 400</span>
-        <span id="betMax">Máx. 24.580</span>
-
-      </div>
-
-    </div>
-
-
-    <!-- INDICADOR DE TURNO -->
-
-    <div class="turn-indicator" id="turnIndicator">
-      Preparando mesa...
-    </div>
-
-  </footer>
-
-
-  <!-- =====================================================
-       MODAL DE CLASSIFICAÇÃO DAS MÃOS
-  ====================================================== -->
-
-  <dialog
-    class="hands-modal"
-    id="handRankingModal"
-    aria-labelledby="handsTitle"
-  >
-
-    <div class="hands-modal-content">
-
-      <header class="hands-modal-header">
-
-        <div>
-
-          <span class="hands-eyebrow">
-            GUIA DO JOGADOR
-          </span>
-
-          <h2 id="handsTitle">
-            Mãos de pôquer
-          </h2>
-
-          <p>
-            Classificação das combinações no Texas Hold'em.
-          </p>
-
+        <div class="ranking-item">
+          <span>01</span>
+          <strong>Royal Flush</strong>
+          <small>A, K, Q, J, 10 do mesmo naipe</small>
         </div>
 
-        <button
-          class="hands-close"
-          id="closeHandsModal"
-          type="button"
-          aria-label="Fechar"
-        >
-          ×
-        </button>
-
-      </header>
-
-
-      <div class="hands-list">
-
-
-        <!-- ROYAL FLUSH -->
-
-        <article class="hand-ranking">
-
-          <span class="hand-rank">01</span>
-
-          <div class="hand-description">
-            <strong>Royal Flush</strong>
-            <p>10, J, Q, K e A do mesmo naipe.</p>
-          </div>
-
-          <div class="example-cards">
-            <span>10♠</span>
-            <span>J♠</span>
-            <span>Q♠</span>
-            <span>K♠</span>
-            <span>A♠</span>
-          </div>
-
-        </article>
-
-
-        <!-- STRAIGHT FLUSH -->
-
-        <article class="hand-ranking">
-
-          <span class="hand-rank">02</span>
-
-          <div class="hand-description">
-            <strong>Straight Flush</strong>
-            <p>Cinco cartas consecutivas do mesmo naipe.</p>
-          </div>
-
-          <div class="example-cards">
-            <span class="red">5♥</span>
-            <span class="red">6♥</span>
-            <span class="red">7♥</span>
-            <span class="red">8♥</span>
-            <span class="red">9♥</span>
-          </div>
-
-        </article>
-
-
-        <!-- QUADRA -->
-
-        <article class="hand-ranking">
-
-          <span class="hand-rank">03</span>
-
-          <div class="hand-description">
-            <strong>Quadra</strong>
-            <p>Quatro cartas do mesmo valor.</p>
-          </div>
-
-          <div class="example-cards">
-            <span>A♠</span>
-            <span class="red">A♥</span>
-            <span class="red">A♦</span>
-            <span>A♣</span>
-            <span>K♠</span>
-          </div>
-
-        </article>
-
-
-        <!-- FULL HOUSE -->
-
-        <article class="hand-ranking">
-
-          <span class="hand-rank">04</span>
-
-          <div class="hand-description">
-            <strong>Full House</strong>
-            <p>Uma trinca e um par.</p>
-          </div>
-
-          <div class="example-cards">
-            <span>K♠</span>
-            <span class="red">K♥</span>
-            <span class="red">K♦</span>
-            <span>8♣</span>
-            <span class="red">8♥</span>
-          </div>
-
-        </article>
-
-
-        <!-- FLUSH -->
-
-        <article class="hand-ranking">
-
-          <span class="hand-rank">05</span>
-
-          <div class="hand-description">
-            <strong>Flush</strong>
-            <p>Cinco cartas do mesmo naipe, sem sequência.</p>
-          </div>
-
-          <div class="example-cards">
-            <span class="red">2♦</span>
-            <span class="red">5♦</span>
-            <span class="red">8♦</span>
-            <span class="red">J♦</span>
-            <span class="red">K♦</span>
-          </div>
-
-        </article>
-
-
-        <!-- SEQUÊNCIA -->
-
-        <article class="hand-ranking">
-
-          <span class="hand-rank">06</span>
-
-          <div class="hand-description">
-            <strong>Sequência</strong>
-            <p>Cinco cartas em ordem consecutiva.</p>
-          </div>
-
-          <div class="example-cards">
-            <span>4♠</span>
-            <span class="red">5♥</span>
-            <span class="red">6♦</span>
-            <span>7♣</span>
-            <span>8♠</span>
-          </div>
-
-        </article>
-
-
-        <!-- TRINCA -->
-
-        <article class="hand-ranking">
-
-          <span class="hand-rank">07</span>
-
-          <div class="hand-description">
-            <strong>Trinca</strong>
-            <p>Três cartas do mesmo valor.</p>
-          </div>
-
-          <div class="example-cards">
-            <span>Q♠</span>
-            <span class="red">Q♥</span>
-            <span class="red">Q♦</span>
-            <span>9♣</span>
-            <span>4♠</span>
-          </div>
-
-        </article>
-
-
-        <!-- DOIS PARES -->
-
-        <article class="hand-ranking">
-
-          <span class="hand-rank">08</span>
-
-          <div class="hand-description">
-            <strong>Dois pares</strong>
-            <p>Dois pares de valores diferentes.</p>
-          </div>
-
-          <div class="example-cards">
-            <span>J♠</span>
-            <span class="red">J♥</span>
-            <span class="red">7♦</span>
-            <span>7♣</span>
-            <span>A♠</span>
-          </div>
-
-        </article>
-
-
-        <!-- UM PAR -->
-
-        <article class="hand-ranking">
-
-          <span class="hand-rank">09</span>
-
-          <div class="hand-description">
-            <strong>Um par</strong>
-            <p>Duas cartas do mesmo valor.</p>
-          </div>
-
-          <div class="example-cards">
-            <span>A♠</span>
-            <span class="red">A♥</span>
-            <span>K♦</span>
-            <span>9♣</span>
-            <span>4♠</span>
-          </div>
-
-        </article>
-
-
-        <!-- CARTA ALTA -->
-
-        <article class="hand-ranking">
-
-          <span class="hand-rank">10</span>
-
-          <div class="hand-description">
-            <strong>Carta alta</strong>
-            <p>Nenhuma combinação. Vale a carta mais alta.</p>
-          </div>
-
-          <div class="example-cards">
-            <span>A♠</span>
-            <span class="red">K♥</span>
-            <span class="red">Q♦</span>
-            <span>9♣</span>
-            <span>4♠</span>
-          </div>
-
-        </article>
+        <div class="ranking-item">
+          <span>02</span>
+          <strong>Straight Flush</strong>
+          <small>Cinco cartas em sequência do mesmo naipe</small>
+        </div>
+
+        <div class="ranking-item">
+          <span>03</span>
+          <strong>Quadra</strong>
+          <small>Quatro cartas do mesmo valor</small>
+        </div>
+
+        <div class="ranking-item">
+          <span>04</span>
+          <strong>Full House</strong>
+          <small>Uma trinca e um par</small>
+        </div>
+
+        <div class="ranking-item">
+          <span>05</span>
+          <strong>Flush</strong>
+          <small>Cinco cartas do mesmo naipe</small>
+        </div>
+
+        <div class="ranking-item">
+          <span>06</span>
+          <strong>Sequência</strong>
+          <small>Cinco cartas em sequência</small>
+        </div>
+
+        <div class="ranking-item">
+          <span>07</span>
+          <strong>Trinca</strong>
+          <small>Três cartas do mesmo valor</small>
+        </div>
+
+        <div class="ranking-item">
+          <span>08</span>
+          <strong>Dois pares</strong>
+          <small>Dois pares diferentes</small>
+        </div>
+
+        <div class="ranking-item">
+          <span>09</span>
+          <strong>Um par</strong>
+          <small>Duas cartas do mesmo valor</small>
+        </div>
+
+        <div class="ranking-item">
+          <span>10</span>
+          <strong>Carta alta</strong>
+          <small>Maior carta quando não há combinação</small>
+        </div>
 
       </div>
-
-
-      <!-- RODAPÉ DO MODAL -->
-
-      <footer class="hands-modal-footer">
-
-        <span>
-          ROYAL FLUSH <b>♠</b> POKER
-        </span>
-
-        <span>
-          Ordem da mais forte para a mais fraca
-        </span>
-
-      </footer>
 
     </div>
 
   </dialog>
 
 
-  <!-- =====================================================
-       FUNCIONAMENTO DO MODAL
-  ====================================================== -->
-
+  <!-- RANKING MODAL SCRIPT -->
   <script>
-    (() => {
-      const modal = document.getElementById("handRankingModal");
-      const openButton = document.getElementById("handRankingButton");
-      const closeButton = document.getElementById("closeHandsModal");
+    const rankingModal = document.getElementById("handRankingModal");
+    const closeRankingButton = document.getElementById("closeRankingModal");
 
-      if (!modal || !openButton || !closeButton) return;
+    const rankingTrigger = document.getElementById("rankingButton");
 
-      openButton.addEventListener("click", () => {
-        if (!modal.open) {
-          modal.showModal();
+    if (rankingTrigger && rankingModal) {
+      rankingTrigger.addEventListener("click", () => {
+        rankingModal.showModal();
+      });
+    }
+
+    if (closeRankingButton && rankingModal) {
+      closeRankingButton.addEventListener("click", () => {
+        rankingModal.close();
+      });
+    }
+
+    if (rankingModal) {
+      rankingModal.addEventListener("click", (event) => {
+        if (event.target === rankingModal) {
+          rankingModal.close();
         }
       });
-
-      closeButton.addEventListener("click", () => {
-        modal.close();
-      });
-
-      modal.addEventListener("click", (event) => {
-        if (event.target === modal) {
-          modal.close();
-        }
-      });
-    })();
+    }
   </script>
 
 </body>
