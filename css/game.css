@@ -2021,3 +2021,36 @@ img {
     font-size: 11px;
   }
 }
+.topbar-actions {
+  display: flex;
+  align-items: center;
+}
+
+.topbar-actions .lobby-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+
+  min-height: 38px;
+  padding: 0 18px;
+
+  border: 1px solid rgba(198, 161, 91, 0.55);
+  border-radius: 4px;
+
+  background: rgba(198, 161, 91, 0.08);
+  color: #e5ca8a;
+
+  font-family: "DM Sans", sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.topbar-actions .lobby-button:hover {
+  background: #c6a15b;
+  border-color: #c6a15b;
+  color: #080d12;
+}
