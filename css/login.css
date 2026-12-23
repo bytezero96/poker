@@ -1,0 +1,155 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#080d12">
+
+  <meta name="description" content="Entre no Royal Flush Poker e participe de partidas de Texas Hold'em.">
+
+  <title>Royal Flush | Acesso</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="css/login.css">
+
+  <script type="module" src="js/login.js"></script>
+</head>
+
+<body>
+
+  <div class="login-background"></div>
+  <div class="login-overlay"></div>
+
+  <main class="login-page">
+
+    <a href="login.html" class="brand" aria-label="Royal Flush Poker">
+      <span class="brand-mark">RF</span>
+
+      <span class="brand-name">
+        <strong>ROYAL FLUSH</strong>
+        <small>PRIVATE POKER CLUB</small>
+      </span>
+    </a>
+
+    <section class="login-container">
+
+      <div class="login-heading">
+        <span class="heading-eyebrow">
+          <span></span>
+          THE PRIVATE POKER EXPERIENCE
+          <span></span>
+        </span>
+
+        <h1>Entre para o <span>jogo.</span></h1>
+
+        <p>
+          Sua próxima grande mão começa aqui.
+          Acesse sua conta ou entre como visitante.
+        </p>
+      </div>
+
+      <div class="login-panel">
+
+        <div class="panel-heading">
+          <span class="panel-kicker">ROYAL FLUSH CLUB</span>
+          <h2>Acessar sua conta</h2>
+        </div>
+
+        <div class="login-tabs">
+          <button class="login-tab active" id="loginTab" type="button">
+            ENTRAR
+          </button>
+
+          <button class="login-tab" id="registerTab" type="button">
+            CRIAR CONTA
+          </button>
+        </div>
+
+        <form id="loginForm" class="auth-form">
+
+          <div class="form-field hidden" id="nameField">
+            <label for="displayName">NOME DO JOGADOR</label>
+
+            <input
+              id="displayName"
+              type="text"
+              maxlength="24"
+              placeholder="Como deseja ser chamado?"
+              autocomplete="name">
+          </div>
+
+          <div class="form-field">
+            <label for="email">E-MAIL</label>
+
+            <input
+              id="email"
+              type="email"
+              placeholder="seuemail@exemplo.com"
+              autocomplete="email"
+              required>
+          </div>
+
+          <div class="form-field">
+            <label for="password">SENHA</label>
+
+            <input
+              id="password"
+              type="password"
+              placeholder="Digite sua senha"
+              autocomplete="current-password"
+              minlength="6"
+              required>
+          </div>
+
+          <button class="submit-button" id="submitButton" type="submit">
+            <span id="submitText">ENTRAR NA CONTA</span>
+            <span class="button-arrow">→</span>
+          </button>
+
+        </form>
+
+        <div class="login-divider">
+          <span></span>
+          <small>OU</small>
+          <span></span>
+        </div>
+
+        <button class="guest-button" id="guestButton" type="button">
+
+          <span class="guest-icon">♠</span>
+
+          <span class="guest-copy">
+            <strong>Entrar como visitante</strong>
+            <small>Comece a jogar com 10.000 fichas</small>
+          </span>
+
+          <span class="guest-arrow">→</span>
+
+        </button>
+
+        <p class="login-message" id="loginMessage" role="status" aria-live="polite"></p>
+
+        <p class="terms">
+          Ao entrar, você concorda em utilizar fichas exclusivamente virtuais.
+          Não há apostas ou transações com dinheiro real.
+        </p>
+
+      </div>
+
+      <footer class="login-footer">
+        <span>ROYAL FLUSH</span>
+        <span>PRIVATE POKER CLUB</span>
+        <span>VIRTUAL CHIPS · NO REAL MONEY</span>
+      </footer>
+
+    </section>
+
+  </main>
+
+</body>
+</html>
