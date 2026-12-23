@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#080d12">
+
+  <title>Royal Flush | Lobby</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="css/lobby.css">
+  <script src="js/lobby.js" defer></script>
+</head>
+
+<body>
+
+  <div class="lobby-background"></div>
+  <div class="lobby-overlay"></div>
+
+  <header class="lobby-header">
+
+    <a href="lobby.html" class="brand">
+      <span class="brand-mark">RF</span>
+
+      <span class="brand-name">
+        <strong>ROYAL FLUSH</strong>
+        <small>PRIVATE POKER CLUB</small>
+      </span>
+    </a>
+
+    <div class="header-right">
+
+      <div class="balance-box">
+        <span class="balance-label">SEU SALDO</span>
+
+        <div class="balance-value">
+          <span class="chip-icon">◈</span>
+          <strong id="lobbyBalance">24.580</strong>
+        </div>
+      </div>
+
+      <div class="profile-avatar">H</div>
+
+    </div>
+
+  </header>
+
+
+  <main class="lobby-main">
+
+    <section class="lobby-intro">
+
+      <div class="intro-eyebrow">
+        <span class="eyebrow-line"></span>
+        THE PRIVATE POKER EXPERIENCE
+        <span class="eyebrow-line"></span>
+      </div>
+
+      <h1>Escolha sua <span>mesa.</span></h1>
+
+      <p>
+        Entre em uma das nossas salas exclusivas
+        ou convide seus amigos para uma partida privada.
+      </p>
+
+    </section>
+
+
+    <section class="rooms-section">
+
+      <div class="section-heading">
+        <div>
+          <span class="section-kicker">ROYAL FLUSH CLUB</span>
+          <h2>Salas disponíveis</h2>
+        </div>
+
+        <span class="rooms-count">05 SALAS</span>
+      </div>
+
+
+      <div class="rooms-grid">
+
+        <!-- BEGINNER -->
+
+        <article class="room-card room-beginner">
+
+          <div class="room-card-top">
+            <span class="room-level">NÍVEL 01</span>
+            <span class="room-symbol">♧</span>
+          </div>
+
+          <div class="room-info">
+            <h3>Beginner <span>Room</span></h3>
+            <p>O começo da sua jornada.</p>
+          </div>
+
+          <div class="room-details">
+
+            <div class="room-detail">
+              <span>ENTRADA</span>
+              <strong>500 <small>fichas</small></strong>
+            </div>
+
+            <div class="room-detail">
+              <span>JOGADORES</span>
+              <strong>6 <small>lugares</small></strong>
+            </div>
+
+          </div>
+
+          <button
+            class="room-button"
+            type="button"
+            data-room="beginner"
+            data-name="Beginner Room"
+            data-buyin="500">
+
+            ENTRAR NA MESA
+            <span>→</span>
+
+          </button>
+
+        </article>
+
+
+        <!-- SILVER -->
+
+        <article class="room-card room-silver">
+
+          <div class="room-card-top">
+            <span class="room-level">NÍVEL 02</span>
+            <span class="room-symbol">♢</span>
+          </div>
+
+          <div class="room-info">
+            <h3>Silver <span>Room</span></h3>
+            <p>Suba o nível da disputa.</p>
+          </div>
+
+          <div class="room-details">
+
+            <div class="room-detail">
+              <span>ENTRADA</span>
+              <strong>1.000 <small>fichas</small></strong>
+            </div>
+
+            <div class="room-detail">
+              <span>JOGADORES</span>
+              <strong>6 <small>lugares</small></strong>
+            </div>
+
+          </div>
+
+          <button
+            class="room-button"
+            type="button"
+            data-room="silver"
+            data-name="Silver Room"
+            data-buyin="1000">
+
+            ENTRAR NA MESA
+            <span>→</span>
+
+          </button>
+
+        </article>
+
+
+        <!-- GOLD -->
+
+        <article class="room-card room-gold featured-room">
+
+          <div class="featured-label">POPULAR</div>
+
+          <div class="room-card-top">
+            <span class="room-level">NÍVEL 03</span>
+            <span class="room-symbol">♛</span>
+          </div>
+
+          <div class="room-info">
+            <h3>Gold <span>Room</span></h3>
+            <p>Uma experiência mais competitiva.</p>
+          </div>
+
+          <div class="room-details">
+
+            <div class="room-detail">
+              <span>ENTRADA</span>
+              <strong>2.500 <small>fichas</small></strong>
+            </div>
+
+            <div class="room-detail">
+              <span>JOGADORES</span>
+              <strong>6 <small>lugares</small></strong>
+            </div>
+
+          </div>
+
+          <button
+            class="room-button"
+            type="button"
+            data-room="gold"
+            data-name="Gold Room"
+            data-buyin="2500">
+
+            ENTRAR NA MESA
+            <span>→</span>
+
+          </button>
+
+        </article>
+
+
+        <!-- PLATINUM -->
+
+        <article class="room-card room-platinum">
+
+          <div class="room-card-top">
+            <span class="room-level">NÍVEL 04</span>
+            <span class="room-symbol">♜</span>
+          </div>
+
+          <div class="room-info">
+            <h3>Platinum <span>Room</span></h3>
+            <p>Para jogadores experientes.</p>
+          </div>
+
+          <div class="room-details">
+
+            <div class="room-detail">
+              <span>ENTRADA</span>
+              <strong>5.000 <small>fichas</small></strong>
+            </div>
+
+            <div class="room-detail">
+              <span>JOGADORES</span>
+              <strong>6 <small>lugares</small></strong>
+            </div>
+
+          </div>
+
+          <button
+            class="room-button"
+            type="button"
+            data-room="platinum"
+            data-name="Platinum Room"
+            data-buyin="5000">
+
+            ENTRAR NA MESA
+            <span>→</span>
+
+          </button>
+
+        </article>
+
+
+        <!-- ROYAL -->
+
+        <article class="room-card room-royal">
+
+          <div class="room-card-top">
+            <span class="room-level">NÍVEL 05</span>
+            <span class="room-symbol">♔</span>
+          </div>
+
+          <div class="room-info">
+            <h3>Royal <span>Room</span></h3>
+            <p>O salão dos grandes jogadores.</p>
+          </div>
+
+          <div class="room-details">
+
+            <div class="room-detail">
+              <span>ENTRADA</span>
+              <strong>10.000 <small>fichas</small></strong>
+            </div>
+
+            <div class="room-detail">
+              <span>JOGADORES</span>
+              <strong>6 <small>lugares</small></strong>
+            </div>
+
+          </div>
+
+          <button
+            class="room-button"
+            type="button"
+            data-room="royal"
+            data-name="Royal Room"
+            data-buyin="10000">
+
+            ENTRAR NA MESA
+            <span>→</span>
+
+          </button>
+
+        </article>
+
+      </div>
+
+    </section>
+
+
+    <!-- PRIVATE TABLE -->
+
+    <section class="private-section">
+
+      <div class="private-content">
+
+        <div class="private-icon">♠</div>
+
+        <div class="private-text">
+          <span class="section-kicker">YOUR TABLE. YOUR RULES.</span>
+          <h2>Prefere jogar entre amigos?</h2>
+
+          <p>
+            Crie uma mesa privada, personalize a partida
+            e convide seus amigos para jogar.
+          </p>
+        </div>
+
+      </div>
+
+      <button class="private-button" id="openPrivateModal" type="button">
+        <span class="plus-icon">+</span>
+        CRIAR MESA PRIVADA
+      </button>
+
+    </section>
+
+
+    <footer class="lobby-footer">
+      <span>ROYAL FLUSH</span>
+      <span>PRIVATE POKER CLUB</span>
+      <span>VIRTUAL CHIPS · NO REAL MONEY</span>
+    </footer>
+
+  </main>
+
+
+  <!-- PRIVATE TABLE MODAL -->
+
+  <div class="modal-backdrop" id="privateModal">
+
+    <div class="private-modal">
+
+      <button
+        class="modal-close"
+        id="closePrivateModal"
+        type="button"
+        aria-label="Fechar">
+
+        ×
+
+      </button>
+
+
+      <div id="privateFormView">
+
+        <div class="modal-symbol">♠</div>
+
+        <span class="section-kicker">PRIVATE POKER ROOM</span>
+
+        <h2>Criar mesa privada</h2>
+
+        <p class="modal-description">
+          Configure sua mesa e prepare uma partida
+          exclusiva com seus amigos.
+        </p>
+
+
+        <form id="privateTableForm">
+
+          <div class="form-group">
+
+            <label for="privateTableName">NOME DA MESA</label>
+
+            <input
+              type="text"
+              id="privateTableName"
+              maxlength="24"
+              placeholder="Ex.: Noite de Poker"
+              required>
+
+          </div>
+
+
+          <div class="form-group">
+
+            <label for="privateBuyin">VALOR DE ENTRADA</label>
+
+            <select id="privateBuyin" required>
+              <option value="500">500 fichas</option>
+              <option value="1000">1.000 fichas</option>
+              <option value="2500" selected>2.500 fichas</option>
+              <option value="5000">5.000 fichas</option>
+              <option value="10000">10.000 fichas</option>
+            </select>
+
+          </div>
+
+
+          <div class="form-group">
+
+            <label for="privatePassword">
+              SENHA DA MESA
+              <span class="optional-label">OPCIONAL</span>
+            </label>
+
+            <input
+              type="password"
+              id="privatePassword"
+              maxlength="20"
+              placeholder="Crie uma senha para seus convidados">
+
+          </div>
+
+
+          <button class="create-table-button" type="submit">
+            CRIAR MESA
+            <span>→</span>
+          </button>
+
+        </form>
+
+      </div>
+
+
+      <!-- GENERATED INVITATION -->
+
+      <div class="invite-view hidden" id="inviteView">
+
+        <div class="success-icon">✓</div>
+
+        <span class="section-kicker">MESA CONFIGURADA</span>
+
+        <h2>Sua mesa está pronta!</h2>
+
+        <p class="modal-description">
+          Compartilhe o código abaixo com seus amigos.
+        </p>
+
+
+        <div class="invite-code-box">
+
+          <span>CÓDIGO DE CONVITE</span>
+
+          <strong id="generatedInviteCode">RF-000000</strong>
+
+          <button id="copyInviteCode" type="button">
+            COPIAR CÓDIGO
+          </button>
+
+        </div>
+
+
+        <div class="invite-summary">
+
+          <div>
+            <span>NOME DA MESA</span>
+            <strong id="inviteTableName">Noite de Poker</strong>
+          </div>
+
+          <div>
+            <span>ENTRADA</span>
+            <strong id="inviteTableBuyin">2.500 fichas</strong>
+          </div>
+
+        </div>
+
+
+        <button class="create-table-button" id="finishPrivateCreation" type="button">
+          CONCLUIR
+          <span>→</span>
+        </button>
+
+      </div>
+
+    </div>
+
+  </div>
+
+
+  <div class="toast" id="lobbyToast"></div>
+
+</body>
+</html>
