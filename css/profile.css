@@ -1,0 +1,274 @@
+
+/* =========================================================
+   ROYAL FLUSH — PROFILE COMPONENT
+   ========================================================= */
+
+.profile-open-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 5px 13px;
+  border: 1px solid rgba(198, 161, 91, .25);
+  border-radius: 8px;
+  background: rgba(13, 23, 34, .88);
+  color: #f1f5f9;
+  cursor: pointer;
+  font: inherit;
+  transition: border-color .2s, background .2s;
+}
+
+.profile-open-button:hover {
+  border-color: #c6a15b;
+  background: rgba(198, 161, 91, .09);
+}
+
+.profile-button-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid rgba(198, 161, 91, .6);
+  object-fit: cover;
+}
+
+.profile-button-name {
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.player-profile-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(2, 6, 12, .82);
+  backdrop-filter: blur(8px);
+}
+
+.player-profile-modal.active {
+  display: flex;
+}
+
+.player-profile-panel {
+  position: relative;
+  width: min(100%, 440px);
+  max-height: min(90vh, 760px);
+  overflow-y: auto;
+  padding: 30px;
+  border: 1px solid rgba(198, 161, 91, .28);
+  border-radius: 13px;
+  background: #0d1722;
+  color: #f1f5f9;
+  box-shadow: 0 25px 80px rgba(0, 0, 0, .55);
+}
+
+.player-profile-close {
+  position: absolute;
+  top: 13px;
+  right: 16px;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  background: transparent;
+  color: #9aa9b8;
+  font-size: 27px;
+  cursor: pointer;
+}
+
+.player-profile-close:hover {
+  color: #e6c987;
+}
+
+.profile-eyebrow {
+  color: #c6a15b;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 2.5px;
+}
+
+.player-profile-heading h2 {
+  margin: 8px 0 5px;
+  font-family: Georgia, serif;
+  font-size: 27px;
+  font-weight: 500;
+}
+
+.player-profile-heading p {
+  margin: 0;
+  color: #9aa9b8;
+  font-size: 13px;
+}
+
+.player-profile-identity {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 25px 0;
+  padding: 15px;
+  border: 1px solid rgba(198, 161, 91, .16);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, .025);
+}
+
+.player-profile-identity img {
+  width: 58px;
+  height: 58px;
+  border: 2px solid #c6a15b;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.player-profile-identity div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.player-profile-identity strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+}
+
+.player-profile-identity span {
+  color: #9aa9b8;
+  font-size: 11px;
+}
+
+.profile-field-label {
+  display: block;
+  margin: 18px 0 9px;
+  color: #c4ced8;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .7px;
+  text-transform: uppercase;
+}
+
+.profile-text-input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 44px;
+  padding: 0 13px;
+  border: 1px solid rgba(154, 169, 184, .22);
+  border-radius: 7px;
+  outline: none;
+  background: #080d12;
+  color: #f1f5f9;
+  font: inherit;
+}
+
+.profile-text-input:focus {
+  border-color: #c6a15b;
+}
+
+.profile-avatar-options {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.profile-avatar-option {
+  aspect-ratio: 1;
+  padding: 3px;
+  border: 1px solid rgba(154, 169, 184, .2);
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  transition: border-color .2s, background .2s;
+}
+
+.profile-avatar-option img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.profile-avatar-option:hover,
+.profile-avatar-option.selected {
+  border: 2px solid #c6a15b;
+  background: rgba(198, 161, 91, .12);
+}
+
+.profile-balance-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 22px;
+  padding: 16px;
+  border: 1px solid rgba(198, 161, 91, .22);
+  border-radius: 8px;
+  background: rgba(198, 161, 91, .055);
+}
+
+.profile-balance-card span {
+  color: #9aa9b8;
+  font-size: 10px;
+  letter-spacing: 1.5px;
+}
+
+.profile-balance-card strong {
+  color: #e6c987;
+  font-size: 25px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.profile-balance-card small {
+  color: #8998a8;
+  font-size: 11px;
+}
+
+.profile-save-message {
+  min-height: 17px;
+  margin: 13px 0 8px;
+  color: #e6c987;
+  font-size: 12px;
+}
+
+.profile-save-button {
+  width: 100%;
+  min-height: 45px;
+  border: 1px solid #c6a15b;
+  border-radius: 7px;
+  background: linear-gradient(135deg, #c6a15b, #92703b);
+  color: #10151b;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.profile-save-button:hover {
+  filter: brightness(1.08);
+}
+
+.profile-save-button:disabled {
+  opacity: .6;
+  cursor: wait;
+}
+
+@media (max-width: 480px) {
+  .player-profile-panel {
+    padding: 24px 19px;
+  }
+
+  .profile-avatar-options {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    max-width: 210px;
+  }
+
+  .profile-button-name {
+    display: none;
+  }
+}
