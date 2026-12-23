@@ -1231,3 +1231,292 @@ body {
   }
 
 }
+
+/* =========================================================
+   ROYAL FLUSH — PLAYER PROFILE
+========================================================= */
+
+.profile-open-button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 15px;
+  border: 1px solid rgba(198, 161, 91, .32);
+  border-radius: 8px;
+  background: rgba(12, 19, 25, .82);
+  color: #e5ca8a;
+  font: inherit;
+  cursor: pointer;
+  transition: .2s ease;
+}
+
+.profile-open-button:hover {
+  background: rgba(198, 161, 91, .13);
+  border-color: #c6a15b;
+}
+
+.profile-open-button .profile-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(145deg, #c6a15b, #76572c);
+  color: #101820;
+  font-weight: 700;
+}
+
+.profile-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, .78);
+  backdrop-filter: blur(8px);
+}
+
+.profile-modal.active {
+  display: flex;
+}
+
+.profile-modal-content {
+  position: relative;
+  width: min(760px, 100%);
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 30px;
+  border: 1px solid rgba(198, 161, 91, .28);
+  border-radius: 14px;
+  background: linear-gradient(145deg, #111c25, #080e14);
+  color: #f2eee5;
+  box-shadow: 0 25px 90px rgba(0, 0, 0, .6);
+}
+
+.profile-modal-close {
+  position: absolute;
+  top: 17px;
+  right: 19px;
+  width: 36px;
+  height: 36px;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 50%;
+  background: #18232c;
+  color: #d8d2c7;
+  font-size: 21px;
+  cursor: pointer;
+}
+
+.profile-heading {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid rgba(255,255,255,.09);
+}
+
+.profile-large-avatar {
+  width: 76px;
+  height: 76px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border: 2px solid #c6a15b;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #344b43, #15251f);
+  color: #e5ca8a;
+  font-size: 30px;
+  font-weight: 700;
+}
+
+.profile-heading h2 {
+  margin: 0 0 6px;
+  font-family: "Playfair Display", serif;
+  font-size: 25px;
+  font-weight: 600;
+}
+
+.profile-member-label {
+  color: #c6a15b;
+  font-size: 10px;
+  letter-spacing: 2px;
+  font-weight: 700;
+}
+
+.profile-section-title {
+  margin: 25px 0 14px;
+  color: #e5ca8a;
+  font-family: "Playfair Display", serif;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.profile-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.profile-stat-card {
+  padding: 17px;
+  border: 1px solid rgba(255,255,255,.07);
+  border-radius: 9px;
+  background: rgba(255,255,255,.035);
+}
+
+.profile-stat-label {
+  display: block;
+  margin-bottom: 9px;
+  color: #9ba7ad;
+  font-size: 12px;
+}
+
+.profile-stat-value {
+  color: #e5ca8a;
+  font-size: 25px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.profile-stat-caption {
+  display: block;
+  margin-top: 5px;
+  color: #78868e;
+  font-size: 11px;
+}
+
+.profile-record-card {
+  padding: 18px;
+  border: 1px solid rgba(198,161,91,.22);
+  border-radius: 9px;
+  background: linear-gradient(120deg, rgba(198,161,91,.09), rgba(255,255,255,.02));
+}
+
+.profile-record-label {
+  color: #9ba7ad;
+  font-size: 12px;
+}
+
+.profile-record-value {
+  margin-top: 7px;
+  color: #e5ca8a;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.profile-achievements {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.profile-achievement {
+  min-height: 112px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 13px 8px;
+  border: 1px solid rgba(198,161,91,.2);
+  border-radius: 9px;
+  background: rgba(255,255,255,.035);
+  text-align: center;
+}
+
+.profile-achievement-icon {
+  font-size: 27px;
+  filter: grayscale(1);
+  opacity: .35;
+}
+
+.profile-achievement.unlocked {
+  border-color: rgba(198,161,91,.45);
+  background: rgba(198,161,91,.08);
+}
+
+.profile-achievement.unlocked .profile-achievement-icon {
+  filter: none;
+  opacity: 1;
+}
+
+.profile-achievement-name {
+  color: #d6d0c5;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.profile-achievement-status {
+  color: #829097;
+  font-size: 9px;
+}
+
+.profile-best-hand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 17px;
+  border: 1px solid rgba(198,161,91,.25);
+  border-radius: 9px;
+  background: rgba(198,161,91,.06);
+}
+
+.profile-best-hand strong {
+  color: #e5ca8a;
+  font-size: 17px;
+}
+
+.profile-best-hand span {
+  color: #9ba7ad;
+  font-size: 12px;
+}
+
+.profile-empty-history {
+  padding: 18px;
+  border: 1px dashed rgba(255,255,255,.12);
+  border-radius: 9px;
+  color: #89959b;
+  font-size: 12px;
+  text-align: center;
+}
+
+@media (max-width: 600px) {
+  .profile-modal {
+    padding: 10px;
+    align-items: flex-start;
+  }
+
+  .profile-modal-content {
+    margin: 10px 0;
+    padding: 22px 16px;
+    max-height: 94vh;
+  }
+
+  .profile-heading h2 {
+    font-size: 21px;
+  }
+
+  .profile-stats-grid {
+    gap: 8px;
+  }
+
+  .profile-stat-card {
+    padding: 13px;
+  }
+
+  .profile-stat-value {
+    font-size: 21px;
+  }
+
+  .profile-achievements {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .profile-open-button {
+    padding: 7px 10px;
+    gap: 7px;
+  }
+}
