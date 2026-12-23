@@ -1520,3 +1520,318 @@ body {
     gap: 7px;
   }
 }
+/* =========================================================
+   ROYAL FLUSH — LOBBY VISUAL REFINEMENT
+   Identidade compartilhada com a mesa principal
+========================================================= */
+
+:root {
+  --background: #080d12;
+  --panel: #111a20;
+  --panel-light: #17232b;
+
+  --gold: #c6a15b;
+  --gold-light: #e5ca8a;
+  --gold-dark: #92703b;
+
+  --text: #f1f5f9;
+  --muted: #9aa9b8;
+
+  --border: rgba(198, 161, 91, 0.22);
+}
+
+/* FUNDO */
+
+body {
+  background: #080d12;
+  color: var(--text);
+  font-family: "DM Sans", sans-serif;
+}
+
+.lobby-background {
+  background-image: url("../assets/images/Lobby-Background.jpeg");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  opacity: 0.72;
+}
+
+.lobby-overlay {
+  background:
+    linear-gradient(
+      180deg,
+      rgba(8, 13, 18, 0.76) 0%,
+      rgba(8, 13, 18, 0.83) 48%,
+      rgba(8, 13, 18, 0.97) 100%
+    );
+}
+
+/* CABEÇALHO */
+
+.lobby-header {
+  min-height: 76px;
+  padding: 0 5.5%;
+
+  background: rgba(8, 13, 18, 0.88);
+  border-bottom: 1px solid rgba(198, 161, 91, 0.18);
+
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.brand-mark {
+  width: 39px;
+  height: 39px;
+
+  border: 1px solid var(--gold);
+  background: rgba(198, 161, 91, 0.06);
+
+  color: var(--gold-light);
+}
+
+.brand-name strong {
+  font-family: "DM Sans", sans-serif;
+  font-size: 13px;
+  letter-spacing: 2.4px;
+}
+
+.brand-name small {
+  color: var(--gold);
+  letter-spacing: 2px;
+}
+
+/* CONTEÚDO */
+
+.lobby-main {
+  width: min(1360px, 91%);
+  padding-top: 54px;
+}
+
+.lobby-intro {
+  margin-bottom: 48px;
+}
+
+.lobby-intro h1 {
+  font-family: "Playfair Display", serif;
+  font-weight: 500;
+  letter-spacing: -1px;
+}
+
+.lobby-intro p {
+  color: #b0bac4;
+  font-size: 13px;
+}
+
+/* TÍTULOS DAS SEÇÕES */
+
+.section-kicker {
+  color: var(--gold);
+}
+
+.section-heading h2,
+.private-text h2 {
+  font-family: "Playfair Display", serif;
+  font-weight: 500;
+}
+
+.rooms-count {
+  border-color: var(--border);
+  background: rgba(8, 13, 18, 0.45);
+}
+
+/* CINCO SALAS HORIZONTAIS */
+
+.rooms-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 14px;
+}
+
+.room-card {
+  min-width: 0;
+  min-height: 260px;
+
+  padding: 19px 15px 15px;
+
+  border: 1px solid rgba(198, 161, 91, 0.20);
+  border-radius: 5px;
+
+  background:
+    linear-gradient(
+      155deg,
+      rgba(17, 26, 32, 0.97),
+      rgba(8, 13, 18, 0.97)
+    );
+
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+}
+
+.room-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(229, 202, 138, 0.65);
+}
+
+.room-info {
+  min-height: 88px;
+}
+
+.room-info h3 {
+  font-family: "Playfair Display", serif;
+  font-size: clamp(16px, 1.35vw, 20px);
+  font-weight: 600;
+}
+
+.room-info h3 span {
+  color: var(--gold-light);
+}
+
+.room-info p {
+  color: #9aa9b8;
+  font-size: 10px;
+}
+
+.room-details {
+  border-top-color: rgba(255, 255, 255, 0.08);
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
+.room-detail strong {
+  color: #f1f5f9;
+}
+
+.room-button {
+  min-height: 39px;
+  margin-top: auto;
+  padding: 0 10px;
+
+  border: 1px solid rgba(198, 161, 91, 0.45);
+  border-radius: 3px;
+
+  background: rgba(198, 161, 91, 0.07);
+  color: var(--gold-light);
+
+  font-family: "DM Sans", sans-serif;
+  font-size: 8px;
+}
+
+.room-button:hover {
+  background: var(--gold);
+  color: #080d12;
+}
+
+/* SALA GOLD EM DESTAQUE */
+
+.featured-room {
+  border-color: rgba(198, 161, 91, 0.55);
+
+  background:
+    linear-gradient(
+      155deg,
+      rgba(37, 35, 27, 0.97),
+      rgba(8, 13, 18, 0.98)
+    );
+}
+
+.featured-label {
+  background: var(--gold);
+  color: #080d12;
+}
+
+/* MESA PRIVADA */
+
+.private-section {
+  margin-top: 34px;
+  padding: 25px 28px;
+
+  border: 1px solid rgba(198, 161, 91, 0.22);
+  border-radius: 5px;
+
+  background:
+    linear-gradient(
+      110deg,
+      rgba(17, 26, 32, 0.96),
+      rgba(8, 13, 18, 0.94)
+    );
+
+  box-shadow: 0 14px 35px rgba(0, 0, 0, 0.22);
+}
+
+.private-icon {
+  border: 1px solid rgba(198, 161, 91, 0.38);
+  background: rgba(198, 161, 91, 0.08);
+  color: var(--gold-light);
+}
+
+.private-button,
+.create-table-button {
+  border: 1px solid var(--gold);
+  border-radius: 3px;
+
+  background: var(--gold);
+  color: #080d12;
+
+  font-family: "DM Sans", sans-serif;
+  font-weight: 800;
+
+  transition: 0.2s ease;
+}
+
+.private-button:hover,
+.create-table-button:hover {
+  background: var(--gold-light);
+  border-color: var(--gold-light);
+}
+
+/* RODAPÉ */
+
+.lobby-footer {
+  border-top: 1px solid rgba(198, 161, 91, 0.13);
+  color: #84919e;
+}
+
+/* RESPONSIVIDADE */
+
+@media (max-width: 1100px) {
+  .lobby-main {
+    width: 94%;
+  }
+
+  .rooms-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .lobby-header {
+    padding: 0 5%;
+  }
+
+  .lobby-main {
+    width: 90%;
+    padding-top: 40px;
+  }
+
+  .rooms-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .room-card {
+    min-height: 245px;
+  }
+
+  .private-section {
+    padding: 22px 19px;
+  }
+}
+
+@media (max-width: 390px) {
+  .rooms-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .room-card {
+    min-height: 220px;
+  }
+}
