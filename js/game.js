@@ -2,8 +2,10 @@
 document.addEventListener("DOMContentLoaded", () => {
   "use strict";
 
+  // =========================================================
   // ROYAL FLUSH — TEXAS HOLD'EM
   // Jogo local contra cinco adversários controlados pelo computador.
+  // =========================================================
 
   const STARTING_STACK = 24580;
   const SMALL_BLIND = 100;
@@ -29,8 +31,7 @@ document.addEventListener("DOMContentLoaded", () => {
     betMax: $("#betMax"),
     chatForm: $("#chatForm"),
     chatInput: $("#chatInput"),
-    chatMessages: $("#chatMessages"),
-    newGame: $("#newGameButton")
+    chatMessages: $("#chatMessages")
   };
 
   const avatarFiles = [
@@ -71,6 +72,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let handNumber = 0;
   let phase = "waiting";
   let handRunning = false;
+
   let turnInterval = null;
   let turnTimeout = null;
   let botTimeout = null;
@@ -80,27 +82,50 @@ document.addEventListener("DOMContentLoaded", () => {
   const money = (value) =>
     Math.max(0, Math.floor(value)).toLocaleString("pt-BR");
 
+  // =========================================================
+  // CHAT
+  // =========================================================
+
   function addMessage(message, system = false) {
+    if (!elements.chatMessages) return;
+
     const paragraph = document.createElement("p");
     paragraph.textContent = message;
-    if (system) paragraph.classList.add("system-message");
+
+    if (system) {
+      paragraph.classList.add("system-message");
+    }
+
     elements.chatMessages.appendChild(paragraph);
-    elements.chatMessages.scrollTop = elements.chatMessages.scrollHeight;
+    elements.chatMessages.scrollTop =
+      elements.chatMessages.scrollHeight;
   }
+
+  // =========================================================
+  // BARALHO
+  // =========================================================
 
   function createDeck() {
     const suits = ["♠", "♥", "♦", "♣"];
+
     const ranks = [
-      { value: 2, label: "2" }, { value: 3, label: "3" },
-      { value: 4, label: "4" }, { value: 5, label: "5" },
-      { value: 6, label: "6" }, { value: 7, label: "7" },
-      { value: 8, label: "8" }, { value: 9, label: "9" },
-      { value: 10, label: "10" }, { value: 11, label: "J" },
-      { value: 12, label: "Q" }, { value: 13, label: "K" },
+      { value: 2, label: "2" },
+      { value: 3, label: "3" },
+      { value: 4, label: "4" },
+      { value: 5, label: "5" },
+      { value: 6, label: "6" },
+      { value: 7, label: "7" },
+      { value: 8, label: "8" },
+      { value: 9, label: "9" },
+      { value: 10, label: "10" },
+      { value: 11, label: "J" },
+      { value: 12, label: "Q" },
+      { value: 13, label: "K" },
       { value: 14, label: "A" }
     ];
 
     const cards = [];
+
     for (const suit of suits) {
       for (const rank of ranks) {
         cards.push({
@@ -110,6 +135,7 @@ document.addEventListener("DOMContentLoaded", () => {
         });
       }
     }
+
     return cards;
   }
 
@@ -118,6 +144,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const j = Math.floor(Math.random() * (i + 1));
       [cards[i], cards[j]] = [cards[j], cards[i]];
     }
+
     return cards;
   }
 
@@ -126,24 +153,44 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function cardHTML(card, hidden = false) {
-    if (hidden) return '<span class="card back">♠</span>';
+    if (hidden) {
+      return '<span class="card back">♠</span>';
+    }
 
     const red = card.suit === "♥" || card.suit === "♦";
-    return `<span class="card ${red ? "red" : ""}">${card.label}${card.suit}</span>`;
+
+    return `
+      <span class="card ${red ? "red" : ""}">
+        ${card.label}${card.suit}
+      </span>
+    `;
   }
 
-  function renderCards() {
-    elements.community.innerHTML = communityCards
-      .map(card => cardHTML(card)).join("");
+  // =========================================================
+  // RENDERIZAÇÃO DAS CARTAS
+  // =========================================================
 
-    elements.humanCards.innerHTML = players[0].cards
-      .map(card => cardHTML(card)).join("");
+  function renderCards() {
+    if (elements.community) {
+      elements.community.innerHTML = communityCards
+        .map(card => cardHTML(card))
+        .join("");
+    }
+
+    if (elements.humanCards) {
+      elements.humanCards.innerHTML = players[0].cards
+        .map(card => cardHTML(card))
+        .join("");
+    }
 
     players.forEach((player, index) => {
       if (index === 0) return;
 
       const seat = $(`#seat-${index}`);
+      if (!seat) return;
+
       const cardsContainer = seat.querySelector(".player-cards");
+      if (!cardsContainer) return;
 
       if (phase === "showdown" || phase === "complete") {
         cardsContainer.innerHTML = player.folded
@@ -157,6 +204,10 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  // =========================================================
+  // RENDERIZAÇÃO DOS JOGADORES
+  // =========================================================
+
   function renderPlayers() {
     players.forEach((player, index) => {
       const seat = index === 0
@@ -166,7 +217,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (!seat) return;
 
       const stack = index === 0
-        ? $("#humanStack")
+        ? elements.humanStack
         : seat.querySelector(".player-stack");
 
       const status = index === 0
@@ -177,9 +228,15 @@ document.addEventListener("DOMContentLoaded", () => {
         ? null
         : seat.querySelector(".player-bet");
 
-      stack.textContent = money(player.stack);
+      if (stack) {
+        stack.textContent = money(player.stack);
+      }
 
-      seat.classList.toggle("active-turn", currentPlayer === index && handRunning);
+      seat.classList.toggle(
+        "active-turn",
+        currentPlayer === index && handRunning
+      );
+
       seat.classList.toggle("folded", player.folded);
       seat.classList.toggle("all-in-player", player.allIn);
 
@@ -198,44 +255,92 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
 
-    elements.pot.textContent = money(pot);
-    elements.headerBalance.textContent = money(players[0].stack);
+    if (elements.pot) {
+      elements.pot.textContent = money(pot);
+    }
+
+    if (elements.headerBalance) {
+      elements.headerBalance.textContent = money(players[0].stack);
+    }
   }
+
+  // =========================================================
+  // CONTROLES DE APOSTA
+  // =========================================================
 
   function renderBetControls() {
     const human = players[0];
+
+    if (
+      !elements.betAmount ||
+      !elements.betValue ||
+      !elements.betMin ||
+      !elements.betMax
+    ) {
+      return;
+    }
+
     const toCall = Math.max(0, currentBet - human.bet);
+
     const minimumTotal = currentBet === 0
       ? BIG_BLIND
       : currentBet + minRaise;
 
     const maximumTotal = human.bet + human.stack;
 
-    elements.betAmount.min = Math.min(minimumTotal, maximumTotal);
-    elements.betAmount.max = Math.max(minimumTotal, maximumTotal);
+    elements.betAmount.min = Math.min(
+      minimumTotal,
+      maximumTotal
+    );
+
+    elements.betAmount.max = Math.max(
+      minimumTotal,
+      maximumTotal
+    );
 
     const suggested = Math.min(
-      Math.max(minimumTotal, human.bet + toCall + BIG_BLIND),
+      Math.max(
+        minimumTotal,
+        human.bet + toCall + BIG_BLIND
+      ),
       maximumTotal
     );
 
     elements.betAmount.value = suggested;
     elements.betValue.textContent = money(suggested);
-    elements.betMin.textContent = `Mín. ${money(minimumTotal)}`;
-    elements.betMax.textContent = `Máx. ${money(maximumTotal)}`;
+
+    elements.betMin.textContent =
+      `Mín. ${money(minimumTotal)}`;
+
+    elements.betMax.textContent =
+      `Máx. ${money(maximumTotal)}`;
 
     const buttons = document.querySelectorAll("[data-action]");
+
     buttons.forEach(button => {
       const action = button.dataset.action;
-      let disabled = !humanTurnActive || human.folded || human.allIn;
 
-      if (action === "check") disabled ||= toCall > 0;
-      if (action === "call") disabled ||= toCall === 0 || human.stack === 0;
+      let disabled =
+        !humanTurnActive ||
+        human.folded ||
+        human.allIn;
+
+      if (action === "check") {
+        disabled ||= toCall > 0;
+      }
+
+      if (action === "call") {
+        disabled ||= toCall === 0 || human.stack === 0;
+      }
+
       if (action === "raise") {
         disabled ||= maximumTotal <= currentBet ||
           maximumTotal < minimumTotal;
       }
-      if (action === "allin") disabled ||= human.stack === 0;
+
+      if (action === "allin") {
+        disabled ||= human.stack === 0;
+      }
 
       button.disabled = disabled;
     });
@@ -247,13 +352,19 @@ document.addEventListener("DOMContentLoaded", () => {
     renderBetControls();
   }
 
+  // =========================================================
+  // CONTROLE DE JOGADORES
+  // =========================================================
+
   function activePlayers() {
     return players.filter(player => !player.folded);
   }
 
   function playersAbleToAct() {
     return players.filter(player =>
-      !player.folded && !player.allIn && player.stack > 0
+      !player.folded &&
+      !player.allIn &&
+      player.stack > 0
     );
   }
 
@@ -262,15 +373,37 @@ document.addEventListener("DOMContentLoaded", () => {
       const index = (from + step) % players.length;
       const player = players[index];
 
-      if (!player.folded && !player.allIn && player.stack > 0) {
+      if (
+        !player.folded &&
+        !player.allIn &&
+        player.stack > 0
+      ) {
         return index;
       }
     }
+
     return -1;
   }
 
+  function nextOccupied(from) {
+    for (let step = 1; step <= players.length; step++) {
+      const index = (from + step) % players.length;
+
+      if (players[index].stack > 0) {
+        return index;
+      }
+    }
+
+    return from;
+  }
+
+  // =========================================================
+  // FICHAS E BLINDS
+  // =========================================================
+
   function pay(player, amount) {
     const paid = Math.min(amount, player.stack);
+
     player.stack -= paid;
     player.bet += paid;
     player.totalBet += paid;
@@ -286,8 +419,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function postBlind(player, amount, label) {
     const paid = pay(player, amount);
+
     player.lastAction = label;
-    addMessage(`${player.name} pagou ${label}: ${money(paid)}.`);
+
+    addMessage(
+      `${player.name} pagou ${label}: ${money(paid)}.`
+    );
   }
 
   function resetPlayerHand() {
@@ -303,18 +440,34 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  // =========================================================
+  // INICIAR MÃO
+  // =========================================================
+
   function startHand() {
     clearTimers();
 
     if (players.filter(player => player.stack > 0).length < 2) {
-      elements.message.textContent = "Partida encerrada.";
-      elements.turnIndicator.textContent = "Não há jogadores suficientes.";
-      addMessage("Partida encerrada. Inicie uma nova mesa para jogar novamente.", true);
+      if (elements.message) {
+        elements.message.textContent = "Partida encerrada.";
+      }
+
+      if (elements.turnIndicator) {
+        elements.turnIndicator.textContent =
+          "Não há jogadores suficientes.";
+      }
+
+      addMessage(
+        "Partida encerrada. Inicie uma nova mesa para jogar novamente.",
+        true
+      );
+
       handRunning = false;
       return;
     }
 
     handNumber++;
+
     handRunning = true;
     phase = "preflop";
     pot = 0;
@@ -331,7 +484,10 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
 
-    dealer = handNumber === 1 ? 0 : nextOccupied(dealer);
+    dealer = handNumber === 1
+      ? 0
+      : nextOccupied(dealer);
+
     const smallBlindIndex = nextOccupied(dealer);
     const bigBlindIndex = nextOccupied(smallBlindIndex);
 
@@ -349,33 +505,53 @@ document.addEventListener("DOMContentLoaded", () => {
 
     currentPlayer = nextPlayer(bigBlindIndex);
 
-    elements.handNumber.textContent = ` · MÃO ${handNumber}`;
-    elements.message.textContent = "Pré-flop";
-    elements.turnIndicator.textContent = "Nova mão iniciada.";
-    addMessage(`Mão ${handNumber} iniciada. Blinds ${money(SMALL_BLIND)}/${money(BIG_BLIND)}.`, true);
+    if (elements.handNumber) {
+      elements.handNumber.textContent = ` · MÃO ${handNumber}`;
+    }
+
+    if (elements.message) {
+      elements.message.textContent = "Pré-flop";
+    }
+
+    if (elements.turnIndicator) {
+      elements.turnIndicator.textContent = "Nova mão iniciada.";
+    }
+
+    addMessage(
+      `Mão ${handNumber} iniciada. Blinds ${money(SMALL_BLIND)}/${money(BIG_BLIND)}.`,
+      true
+    );
 
     updateInterface();
     beginTurn();
   }
 
-  function nextOccupied(from) {
-    for (let step = 1; step <= players.length; step++) {
-      const index = (from + step) % players.length;
-      if (players[index].stack > 0) return index;
-    }
-    return from;
-  }
+  // =========================================================
+  // TEMPORIZADORES
+  // =========================================================
 
   function clearTimers() {
     clearInterval(turnInterval);
     clearTimeout(turnTimeout);
     clearTimeout(botTimeout);
+
     turnInterval = null;
     turnTimeout = null;
     botTimeout = null;
+
     humanTurnActive = false;
-    elements.humanTimer.style.setProperty("--timer-progress", "0%");
+
+    if (elements.humanTimer) {
+      elements.humanTimer.style.setProperty(
+        "--timer-progress",
+        "0%"
+      );
+    }
   }
+
+  // =========================================================
+  // CONTROLE DE TURNOS
+  // =========================================================
 
   function beginTurn() {
     clearTimers();
@@ -387,7 +563,10 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    if (currentPlayer === -1 || playersAbleToAct().length === 0) {
+    if (
+      currentPlayer === -1 ||
+      playersAbleToAct().length === 0
+    ) {
       runoutBoard();
       return;
     }
@@ -399,7 +578,11 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    if (player.folded || player.allIn || player.stack <= 0) {
+    if (
+      player.folded ||
+      player.allIn ||
+      player.stack <= 0
+    ) {
       currentPlayer = nextPlayer(currentPlayer);
       beginTurn();
       return;
@@ -412,20 +595,35 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    elements.turnIndicator.textContent = `Vez de ${player.name}...`;
-    botTimeout = setTimeout(() => botAction(player), 1100 + Math.random() * 900);
+    if (elements.turnIndicator) {
+      elements.turnIndicator.textContent =
+        `Vez de ${player.name}...`;
+    }
+
+    botTimeout = setTimeout(
+      () => botAction(player),
+      1100 + Math.random() * 900
+    );
   }
 
   function startHumanTimer() {
     humanTurnActive = true;
     turnEndsAt = Date.now() + TURN_SECONDS * 1000;
 
-    elements.turnIndicator.textContent = "Sua vez de jogar.";
+    if (elements.turnIndicator) {
+      elements.turnIndicator.textContent = "Sua vez de jogar.";
+    }
+
     updateInterface();
 
     turnInterval = setInterval(() => {
-      const remaining = Math.max(0, turnEndsAt - Date.now());
-      const percentage = (remaining / (TURN_SECONDS * 1000)) * 100;
+      const remaining = Math.max(
+        0,
+        turnEndsAt - Date.now()
+      );
+
+      const percentage =
+        (remaining / (TURN_SECONDS * 1000)) * 100;
 
       const color = percentage > 55
         ? "#2dbb78"
@@ -433,12 +631,23 @@ document.addEventListener("DOMContentLoaded", () => {
           ? "#e5b94f"
           : "#d94b52";
 
-      elements.humanTimer.style.setProperty("--timer-progress", `${percentage}%`);
-      elements.humanTimer.style.setProperty("--timer-color", color);
+      if (elements.humanTimer) {
+        elements.humanTimer.style.setProperty(
+          "--timer-progress",
+          `${percentage}%`
+        );
+
+        elements.humanTimer.style.setProperty(
+          "--timer-color",
+          color
+        );
+      }
 
       if (remaining <= 0) {
         clearTimers();
+
         const toCall = currentBet - players[0].bet;
+
         if (toCall === 0) {
           performAction(0, "check");
         } else {
@@ -473,65 +682,110 @@ document.addEventListener("DOMContentLoaded", () => {
     beginTurn();
   }
 
+  // =========================================================
+  // AÇÕES DOS JOGADORES
+  // =========================================================
+
   function performAction(playerIndex, action, raiseTotal = 0) {
     if (!handRunning || playerIndex !== currentPlayer) return;
-    if (playerIndex === 0 && !humanTurnActive && action !== "timeout") return;
 
-    clearTimers();
+    if (
+      playerIndex === 0 &&
+      !humanTurnActive &&
+      action !== "timeout"
+    ) {
+      return;
+    }
 
     const player = players[playerIndex];
     const toCall = Math.max(0, currentBet - player.bet);
 
-    if (action === "fold") {
-      player.folded = true;
-      player.acted = true;
-      player.lastAction = "FOLD";
-      addMessage(`${player.name} desistiu.`);
-    }
+    // Validação antes de cancelar o temporizador.
+    if (action === "check" && toCall > 0) {
+      addMessage("Não é possível dar check: existe uma aposta a pagar.", true);
 
-    if (action === "check") {
-      if (toCall > 0) return;
-      player.acted = true;
-      player.lastAction = "CHECK";
-      addMessage(`${player.name} deu check.`);
-    }
+      if (playerIndex === 0) {
+        startHumanTimer();
+      }
 
-    if (action === "call") {
-      const paid = pay(player, toCall);
-      player.acted = true;
-      player.lastAction = player.allIn ? "ALL-IN" : "CALL";
-      addMessage(`${player.name} pagou ${money(paid)}.`);
+      return;
     }
 
     if (action === "raise") {
       const target = Math.floor(raiseTotal);
       const maximum = player.bet + player.stack;
+
       const minimum = currentBet === 0
         ? BIG_BLIND
         : currentBet + minRaise;
 
-      if (target < minimum || target > maximum || target <= currentBet) {
+      if (
+        target < minimum ||
+        target > maximum ||
+        target <= currentBet
+      ) {
         addMessage("Valor de aumento inválido.", true);
-        if (playerIndex === 0) startHumanTimer();
+
+        if (playerIndex === 0) {
+          startHumanTimer();
+        }
+
         return;
       }
+    }
 
+    clearTimers();
+
+    if (action === "fold") {
+      player.folded = true;
+      player.acted = true;
+      player.lastAction = "FOLD";
+
+      addMessage(`${player.name} desistiu.`);
+    }
+
+    if (action === "check") {
+      player.acted = true;
+      player.lastAction = "CHECK";
+
+      addMessage(`${player.name} deu check.`);
+    }
+
+    if (action === "call") {
+      const paid = pay(player, toCall);
+
+      player.acted = true;
+      player.lastAction = player.allIn ? "ALL-IN" : "CALL";
+
+      addMessage(`${player.name} pagou ${money(paid)}.`);
+    }
+
+    if (action === "raise") {
+      const target = Math.floor(raiseTotal);
       const raiseBy = target - currentBet;
       const paid = target - player.bet;
 
       pay(player, paid);
+
       currentBet = target;
       minRaise = Math.max(minRaise, raiseBy);
 
       players.forEach(other => {
-        if (other.id !== playerIndex && !other.folded && !other.allIn) {
+        if (
+          other.id !== playerIndex &&
+          !other.folded &&
+          !other.allIn
+        ) {
           other.acted = false;
         }
       });
 
       player.acted = true;
       player.lastAction = player.allIn ? "ALL-IN" : "RAISE";
-      addMessage(`${player.name} aumentou para ${money(target)}.`);
+
+      addMessage(
+        `${player.name} aumentou para ${money(target)}.`
+      );
     }
 
     if (action === "allin") {
@@ -544,7 +798,11 @@ document.addEventListener("DOMContentLoaded", () => {
         minRaise = Math.max(minRaise, raiseBy);
 
         players.forEach(other => {
-          if (other.id !== playerIndex && !other.folded && !other.allIn) {
+          if (
+            other.id !== playerIndex &&
+            !other.folded &&
+            !other.allIn
+          ) {
             other.acted = false;
           }
         });
@@ -552,7 +810,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
       player.acted = true;
       player.lastAction = "ALL-IN";
-      addMessage(`${player.name} foi ALL-IN com ${money(paid)}.`);
+
+      addMessage(
+        `${player.name} foi ALL-IN com ${money(paid)}.`
+      );
     }
 
     updateInterface();
@@ -566,8 +827,14 @@ document.addEventListener("DOMContentLoaded", () => {
     moveToNextPlayer();
   }
 
+  // =========================================================
+  // INTELIGÊNCIA ARTIFICIAL DOS ADVERSÁRIOS
+  // =========================================================
+
   function botAction(player) {
-    if (!handRunning || players[currentPlayer] !== player) return;
+    if (!handRunning || players[currentPlayer] !== player) {
+      return;
+    }
 
     const toCall = Math.max(0, currentBet - player.bet);
     const strength = estimateHandStrength(player);
@@ -575,10 +842,17 @@ document.addEventListener("DOMContentLoaded", () => {
     const random = Math.random();
 
     if (toCall === 0) {
-      if (strength > .78 && random > .45 && player.stack > BIG_BLIND * 3) {
+      if (
+        strength > 0.78 &&
+        random > 0.45 &&
+        player.stack > BIG_BLIND * 3
+      ) {
         const raise = Math.min(
           player.bet + player.stack,
-          Math.max(BIG_BLIND, currentBet + BIG_BLIND * 2)
+          Math.max(
+            BIG_BLIND,
+            currentBet + BIG_BLIND * 2
+          )
         );
 
         if (raise > currentBet) {
@@ -591,12 +865,16 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    if (strength < .22 && random < .7) {
+    if (strength < 0.22 && random < 0.7) {
       performAction(player.id, "fold");
       return;
     }
 
-    if (strength > .84 && random > .55 && player.stack > toCall + BIG_BLIND) {
+    if (
+      strength > 0.84 &&
+      random > 0.55 &&
+      player.stack > toCall + BIG_BLIND
+    ) {
       const raise = Math.min(
         player.bet + player.stack,
         currentBet + Math.max(minRaise, BIG_BLIND * 2)
@@ -608,7 +886,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
 
-    if (potOdds < .35 || strength > .45 || random > .82) {
+    if (potOdds < 0.35 || strength > 0.45 || random > 0.82) {
       performAction(player.id, "call");
     } else {
       performAction(player.id, "fold");
@@ -617,23 +895,32 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function estimateHandStrength(player) {
     const cards = player.cards;
-    if (cards.length < 2) return .3;
+
+    if (cards.length < 2) return 0.3;
 
     const [a, b] = cards;
+
     let score = (a.value + b.value) / 30;
 
-    if (a.value === b.value) score += .34;
-    if (a.suit === b.suit) score += .08;
-    if (Math.abs(a.value - b.value) === 1) score += .08;
-    if (Math.max(a.value, b.value) >= 13) score += .08;
+    if (a.value === b.value) score += 0.34;
+    if (a.suit === b.suit) score += 0.08;
+    if (Math.abs(a.value - b.value) === 1) score += 0.08;
+    if (Math.max(a.value, b.value) >= 13) score += 0.08;
 
     if (communityCards.length >= 3) {
-      const rank = evaluateHand(cards.concat(communityCards));
-      score = Math.max(score, rank.category / 9);
+      const rank = evaluateHand(
+        cards.concat(communityCards)
+      );
+
+      score = Math.max(score, rank[0] / 9);
     }
 
-    return Math.min(.98, score);
+    return Math.min(0.98, score);
   }
+
+  // =========================================================
+  // FASES DA PARTIDA
+  // =========================================================
 
   function advancePhase() {
     clearTimers();
@@ -648,7 +935,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (phase === "preflop") {
       phase = "flop";
-      communityCards.push(drawCard(), drawCard(), drawCard());
+      communityCards.push(
+        drawCard(),
+        drawCard(),
+        drawCard()
+      );
     } else if (phase === "flop") {
       phase = "turn";
       communityCards.push(drawCard());
@@ -660,7 +951,10 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    elements.message.textContent = phase.toUpperCase();
+    if (elements.message) {
+      elements.message.textContent = phase.toUpperCase();
+    }
+
     addMessage(`Etapa ${phase.toUpperCase()}.`, true);
 
     const first = nextPlayer(dealer);
@@ -681,28 +975,48 @@ document.addEventListener("DOMContentLoaded", () => {
 
     while (communityCards.length < 5) {
       if (communityCards.length === 0) {
-        communityCards.push(drawCard(), drawCard(), drawCard());
+        communityCards.push(
+          drawCard(),
+          drawCard(),
+          drawCard()
+        );
       } else {
         communityCards.push(drawCard());
       }
     }
 
     phase = "showdown";
+
     updateInterface();
     showdown();
   }
+
+  // =========================================================
+  // VITÓRIA SEM SHOWDOWN
+  // =========================================================
 
   function awardUncontested() {
     clearTimers();
 
     const winner = activePlayers()[0];
+
     if (!winner) return;
 
     winner.stack += pot;
-    addMessage(`${winner.name} venceu a mão e recebeu ${money(pot)}.`, true);
 
-    elements.message.textContent = `${winner.name} venceu!`;
-    elements.turnIndicator.textContent = `${winner.name} levou o pote.`;
+    addMessage(
+      `${winner.name} venceu a mão e recebeu ${money(pot)}.`,
+      true
+    );
+
+    if (elements.message) {
+      elements.message.textContent = `${winner.name} venceu!`;
+    }
+
+    if (elements.turnIndicator) {
+      elements.turnIndicator.textContent =
+        `${winner.name} levou o pote.`;
+    }
 
     pot = 0;
     handRunning = false;
@@ -712,10 +1026,20 @@ document.addEventListener("DOMContentLoaded", () => {
     scheduleNextHand();
   }
 
-  // Avaliação de mãos: categoria e desempate por kickers.
-  // Categorias: 8 straight flush, 7 quadra, 6 full house,
-  // 5 flush, 4 sequência, 3 trinca, 2 dois pares,
-  // 1 um par, 0 carta alta.
+  // =========================================================
+  // AVALIAÇÃO DE MÃOS
+  //
+  // Categorias:
+  // 8 Straight flush
+  // 7 Quadra
+  // 6 Full house
+  // 5 Flush
+  // 4 Sequência
+  // 3 Trinca
+  // 2 Dois pares
+  // 1 Um par
+  // 0 Carta alta
+  // =========================================================
 
   function combinations(items, size) {
     const result = [];
@@ -732,11 +1056,15 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     build(0, []);
+
     return result;
   }
 
   function evaluateFive(cards) {
-    const values = cards.map(card => card.value).sort((a, b) => b - a);
+    const values = cards
+      .map(card => card.value)
+      .sort((a, b) => b - a);
+
     const counts = {};
 
     values.forEach(value => {
@@ -748,11 +1076,17 @@ document.addEventListener("DOMContentLoaded", () => {
         value: Number(value),
         count
       }))
-      .sort((a, b) => b.count - a.count || b.value - a.value);
+      .sort(
+        (a, b) => b.count - a.count || b.value - a.value
+      );
 
-    const flush = cards.every(card => card.suit === cards[0].suit);
+    const flush = cards.every(
+      card => card.suit === cards[0].suit
+    );
 
-    const unique = [...new Set(values)].sort((a, b) => b - a);
+    const unique = [...new Set(values)]
+      .sort((a, b) => b - a);
+
     let straightHigh = 0;
 
     if (unique.length === 5) {
@@ -763,32 +1097,66 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
 
-    if (flush && straightHigh) return [8, straightHigh];
+    if (flush && straightHigh) {
+      return [8, straightHigh];
+    }
 
     if (groups[0].count === 4) {
-      return [7, groups[0].value, groups[1].value];
+      return [
+        7,
+        groups[0].value,
+        groups[1].value
+      ];
     }
 
-    if (groups[0].count === 3 && groups[1].count === 2) {
-      return [6, groups[0].value, groups[1].value];
+    if (
+      groups[0].count === 3 &&
+      groups[1].count === 2
+    ) {
+      return [
+        6,
+        groups[0].value,
+        groups[1].value
+      ];
     }
 
-    if (flush) return [5, ...values];
+    if (flush) {
+      return [5, ...values];
+    }
 
-    if (straightHigh) return [4, straightHigh];
+    if (straightHigh) {
+      return [4, straightHigh];
+    }
 
     if (groups[0].count === 3) {
-      return [3, groups[0].value, ...groups.slice(1).map(g => g.value)];
+      return [
+        3,
+        groups[0].value,
+        ...groups.slice(1).map(g => g.value)
+      ];
     }
 
-    if (groups[0].count === 2 && groups[1].count === 2) {
-      const pairs = groups.filter(g => g.count === 2).map(g => g.value);
-      const kicker = groups.find(g => g.count === 1).value;
+    if (
+      groups[0].count === 2 &&
+      groups[1].count === 2
+    ) {
+      const pairs = groups
+        .filter(g => g.count === 2)
+        .map(g => g.value);
+
+      const kicker = groups.find(
+        g => g.count === 1
+      ).value;
+
       return [2, ...pairs, kicker];
     }
 
     if (groups[0].count === 2) {
-      return [1, groups[0].value, ...groups.slice(1).map(g => g.value)];
+      return [
+        1,
+        groups[0].value,
+        ...groups.slice(1).map(g => g.value)
+      ];
     }
 
     return [0, ...values];
@@ -799,7 +1167,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
     for (let i = 0; i < length; i++) {
       const difference = (a[i] || 0) - (b[i] || 0);
-      if (difference !== 0) return difference;
+
+      if (difference !== 0) {
+        return difference;
+      }
     }
 
     return 0;
@@ -811,7 +1182,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
     fiveCardHands.forEach(hand => {
       const rank = evaluateFive(hand);
-      if (!best || compareRanks(rank, best) > 0) best = rank;
+
+      if (!best || compareRanks(rank, best) > 0) {
+        best = rank;
+      }
     });
 
     return best;
@@ -819,11 +1193,21 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function handName(rank) {
     return [
-      "Carta alta", "Um par", "Dois pares", "Trinca",
-      "Sequência", "Flush", "Full house", "Quadra",
+      "Carta alta",
+      "Um par",
+      "Dois pares",
+      "Trinca",
+      "Sequência",
+      "Flush",
+      "Full house",
+      "Quadra",
       "Straight flush"
     ][rank[0]];
   }
+
+  // =========================================================
+  // SHOWDOWN
+  // =========================================================
 
   function showdown() {
     clearTimers();
@@ -839,7 +1223,9 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     contenders.forEach(player => {
-      player.handRank = evaluateHand(player.cards.concat(communityCards));
+      player.handRank = evaluateHand(
+        player.cards.concat(communityCards)
+      );
     });
 
     contenders.sort((a, b) =>
@@ -847,6 +1233,7 @@ document.addEventListener("DOMContentLoaded", () => {
     );
 
     const bestRank = contenders[0].handRank;
+
     const winners = contenders.filter(player =>
       compareRanks(player.handRank, bestRank) === 0
     );
@@ -856,94 +1243,119 @@ document.addEventListener("DOMContentLoaded", () => {
 
     winners.forEach(winner => {
       winner.stack += prize + (remainder > 0 ? 1 : 0);
-      if (remainder > 0) remainder--;
+
+      if (remainder > 0) {
+        remainder--;
+      }
     });
 
-    const winnerNames = winners.map(winner => winner.name).join(" e ");
+    const winnerNames = winners
+      .map(winner => winner.name)
+      .join(" e ");
+
     const description = handName(bestRank);
 
-    elements.message.textContent = `${winnerNames} venceu com ${description}!`;
-    elements.turnIndicator.textContent = `Vencedor: ${winnerNames} · ${description}`;
+    if (elements.message) {
+      elements.message.textContent =
+        `${winnerNames} venceu com ${description}!`;
+    }
 
-    addMessage(`${winnerNames} venceu com ${description}!`, true);
+    if (elements.turnIndicator) {
+      elements.turnIndicator.textContent =
+        `Vencedor: ${winnerNames} · ${description}`;
+    }
+
+    addMessage(
+      `${winnerNames} venceu com ${description}!`,
+      true
+    );
 
     pot = 0;
+
     updateInterface();
     scheduleNextHand();
   }
 
+  // =========================================================
+  // PRÓXIMA MÃO
+  // =========================================================
+
   function scheduleNextHand() {
     clearTimers();
-    setTimeout(() => {
-      if (players.filter(player => player.stack > 0).length >= 2) {
+
+    turnTimeout = setTimeout(() => {
+      turnTimeout = null;
+
+      if (
+        players.filter(player => player.stack > 0).length >= 2
+      ) {
         startHand();
       } else {
-        elements.message.textContent = "Partida encerrada.";
-        elements.turnIndicator.textContent = "Nova mesa para jogar novamente.";
+        if (elements.message) {
+          elements.message.textContent = "Partida encerrada.";
+        }
+
+        if (elements.turnIndicator) {
+          elements.turnIndicator.textContent =
+            "Nova mesa para jogar novamente.";
+        }
       }
     }, 5000);
   }
 
-  // Ações do jogador
+  // =========================================================
+  // AÇÕES DO JOGADOR HUMANO
+  // =========================================================
 
   document.querySelectorAll("[data-action]").forEach(button => {
     button.addEventListener("click", () => {
       if (!humanTurnActive || currentPlayer !== 0) return;
 
       const action = button.dataset.action;
-      const amount = Number(elements.betAmount.value);
+
+      const amount = elements.betAmount
+        ? Number(elements.betAmount.value)
+        : 0;
 
       performAction(0, action, amount);
     });
   });
 
-  elements.betAmount.addEventListener("input", () => {
-    elements.betValue.textContent = money(elements.betAmount.value);
-  });
-
-  elements.newGame.addEventListener("click", () => {
-    clearTimers();
-
-    players.forEach(player => {
-      player.stack = STARTING_STACK;
+  if (elements.betAmount) {
+    elements.betAmount.addEventListener("input", () => {
+      if (elements.betValue) {
+        elements.betValue.textContent =
+          money(elements.betAmount.value);
+      }
     });
+  }
 
-    dealer = 0;
-    handNumber = 0;
-    pot = 0;
-    communityCards = [];
-    phase = "waiting";
-    handRunning = false;
+  // =========================================================
+  // CHAT LOCAL DA MESA
+  // =========================================================
 
-    addMessage("Nova mesa iniciada. Saldos reiniciados.", true);
-    startHand();
-  });
+  if (elements.chatForm) {
+    elements.chatForm.addEventListener("submit", event => {
+      event.preventDefault();
 
-  // Chat local da mesa
+      if (!elements.chatInput) return;
 
-  elements.chatForm.addEventListener("submit", event => {
-    event.preventDefault();
+      const message = elements.chatInput.value.trim();
 
-    const message = elements.chatInput.value.trim();
-    if (!message) return;
+      if (!message) return;
 
-    addMessage(`Você: ${message}`);
-    elements.chatInput.value = "";
-  });
+      addMessage(`Você: ${message}`);
 
-  // Inicialização
+      elements.chatInput.value = "";
+    });
+  }
+
+  // =========================================================
+  // INICIALIZAÇÃO
+  // =========================================================
 
   addMessage("Mesa preparada. Boa sorte!", true);
+
   startHand();
+
 });
-/* =========================================================
-   RETURN TO LOBBY
-========================================================= */
-
-const lobbyReturnButton = document.getElementById("lobbyReturnButton");
-
-if (lobbyReturnButton) {
-  lobbyReturnButton.addEventListener("click", () => {
-    window.location.href = "lobby.html";
-  });
-}
