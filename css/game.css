@@ -1,11 +1,10 @@
 
 /* =========================================================
    ROYAL FLUSH — RESPONSIVE POKER TABLE
-   Layout fixo por posição | Desktop | Tablet | Mobile
+   Desktop | Tablet | Mobile | Portrait
    ========================================================= */
 
-/* 01. DESIGN TOKENS
-========================================================= */
+/* 01. DESIGN TOKENS */
 
 :root {
   --gold: #c6a15b;
@@ -26,8 +25,7 @@
   --seat-width: 150px;
 }
 
-/* 02. RESET
-========================================================= */
+/* 02. RESET */
 
 * {
   box-sizing: border-box;
@@ -76,8 +74,11 @@ input:focus-visible {
   outline-offset: 3px;
 }
 
-/* 03. TOPBAR
-========================================================= */
+img {
+  max-width: 100%;
+}
+
+/* 03. TOPBAR */
 
 .topbar {
   position: relative;
@@ -124,7 +125,8 @@ input:focus-visible {
 
 .lobby-button,
 .balance,
-.profile {
+.profile,
+.hands-button {
   min-height: 38px;
   padding: 9px 14px;
 
@@ -140,9 +142,16 @@ input:focus-visible {
   font-size: 12px;
 }
 
-.lobby-button:hover {
+.lobby-button:hover,
+.hands-button:hover {
   border-color: var(--gold);
   background: #203044;
+}
+
+.hands-button {
+  color: var(--gold-light);
+  font-weight: bold;
+  letter-spacing: .6px;
 }
 
 .topbar-right {
@@ -158,10 +167,7 @@ input:focus-visible {
   font-weight: bold;
 }
 
-/* 04. GAME LAYOUT
-   A mesa e o chat ficam em fluxo vertical.
-   O chat NÃO fica mais sobreposto à mesa.
-========================================================= */
+/* 04. GAME LAYOUT */
 
 .game {
   position: relative;
@@ -199,8 +205,7 @@ input:focus-visible {
   letter-spacing: .8px;
 }
 
-/* 05. TABLE
-========================================================= */
+/* 05. TABLE */
 
 .table-area {
   position: relative;
@@ -224,12 +229,10 @@ input:focus-visible {
   width: 100%;
   height: auto;
 
-  filter:
-    drop-shadow(0 18px 25px rgba(0, 0, 0, .58));
+  filter: drop-shadow(0 18px 25px rgba(0, 0, 0, .58));
 }
 
-/* 06. PLAYER SEATS
-========================================================= */
+/* 06. PLAYER SEATS */
 
 .seat {
   position: absolute;
@@ -321,58 +324,39 @@ input:focus-visible {
   letter-spacing: .4px;
 }
 
-/* 07. FIXED SEAT POSITIONS
-   Os cinco adversários ficam em posições distintas.
-   As coordenadas são relativas à imagem da mesa.
-========================================================= */
-
-/* Superior esquerdo */
+/* 07. DESKTOP PLAYER POSITIONS */
 
 .seat-1 {
   top: 9%;
   left: 25%;
-
   transform: translate(-50%, -50%);
 }
-
-/* Superior direito */
 
 .seat-2 {
   top: 9%;
   left: 75%;
-
   transform: translate(-50%, -50%);
 }
-
-/* Lateral direita */
 
 .seat-3 {
   top: 49%;
   right: 1%;
-
   transform: translate(0, -50%);
 }
-
-/* Inferior esquerdo */
 
 .seat-4 {
   bottom: 9%;
   left: 25%;
-
   transform: translate(-50%, 50%);
 }
-
-/* Lateral esquerda */
 
 .seat-5 {
   top: 49%;
   left: 1%;
-
   transform: translate(0, -50%);
 }
 
-/* 08. PLAYER STATES
-========================================================= */
+/* 08. PLAYER STATES */
 
 .seat.active-turn {
   border: 1px solid var(--green);
@@ -390,12 +374,10 @@ input:focus-visible {
 .seat.all-in-player {
   border-color: var(--gold);
 
-  box-shadow:
-    0 0 15px rgba(198, 161, 91, .22);
+  box-shadow: 0 0 15px rgba(198, 161, 91, .22);
 }
 
-/* 09. PLAYER CARDS
-========================================================= */
+/* 09. PLAYER CARDS */
 
 .player-cards {
   display: flex;
@@ -456,8 +438,7 @@ input:focus-visible {
     );
 }
 
-/* 10. PLAYER BET
-========================================================= */
+/* 10. PLAYER BET */
 
 .player-bet {
   position: absolute;
@@ -480,8 +461,7 @@ input:focus-visible {
   white-space: nowrap;
 }
 
-/* 11. TIMER
-========================================================= */
+/* 11. TURN TIMER */
 
 .turn-timer {
   position: absolute;
@@ -513,8 +493,7 @@ input:focus-visible {
     background .2s;
 }
 
-/* 12. COMMUNITY CARDS AND POT
-========================================================= */
+/* 12. COMMUNITY CARDS AND POT */
 
 .community {
   position: absolute;
@@ -570,8 +549,7 @@ input:focus-visible {
   white-space: nowrap;
 }
 
-/* 13. LOCAL PLAYER
-========================================================= */
+/* 13. LOCAL PLAYER */
 
 .local-player {
   position: absolute;
@@ -637,10 +615,7 @@ input:focus-visible {
   font-size: 14px;
 }
 
-/* 14. CHAT
-   Sempre no fluxo normal da página.
-   Nunca cobre o layout do jogador.
-========================================================= */
+/* 14. CHAT */
 
 .chat {
   position: relative;
@@ -650,14 +625,12 @@ input:focus-visible {
   min-width: 0;
 
   margin: 0 auto;
-
   padding: 13px 15px;
 
   border: 1px solid var(--border);
   border-radius: 9px;
 
   background: var(--panel);
-
   box-shadow: 0 6px 18px #0005;
 
   font-size: 12px;
@@ -719,8 +692,7 @@ input:focus-visible {
   background: #26394b;
 }
 
-/* 15. ACTION BAR
-========================================================= */
+/* 15. ACTION BAR */
 
 .controls {
   position: relative;
@@ -734,18 +706,23 @@ input:focus-visible {
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-wrap: wrap;
 
-  gap: 12px;
+  gap: 18px;
 
   background: rgba(10, 17, 26, .98);
-
   border-top: 1px solid var(--border);
 
   box-shadow: 0 -5px 20px #0004;
 }
 
-.controls button {
+.action-buttons {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.action-buttons button {
   min-width: 88px;
   min-height: 43px;
 
@@ -764,12 +741,12 @@ input:focus-visible {
     opacity .2s;
 }
 
-.controls button:hover:not(:disabled) {
+.action-buttons button:hover:not(:disabled) {
   filter: brightness(1.2);
   transform: translateY(-2px);
 }
 
-.controls button:disabled {
+.action-buttons button:disabled {
   opacity: .35;
   cursor: not-allowed;
 }
@@ -812,6 +789,7 @@ input:focus-visible {
 .bet-control input {
   width: 100%;
   accent-color: var(--gold);
+  cursor: pointer;
 }
 
 .bet-limits {
@@ -823,7 +801,7 @@ input:focus-visible {
 }
 
 .turn-indicator {
-  width: 100%;
+  min-width: 140px;
   min-height: 14px;
 
   color: var(--gold-light);
@@ -831,8 +809,206 @@ input:focus-visible {
   text-align: center;
 }
 
+/* 16. HANDS MODAL */
+
+.hands-modal {
+  width: min(540px, calc(100% - 28px));
+  max-width: 540px;
+  max-height: min(85dvh, 760px);
+
+  padding: 0;
+  overflow: hidden;
+
+  border: 1px solid rgba(198, 161, 91, .55);
+  border-radius: 15px;
+
+  background: #0c1520;
+  color: var(--text);
+
+  box-shadow:
+    0 25px 90px rgba(0, 0, 0, .75),
+    0 0 35px rgba(198, 161, 91, .08);
+}
+
+.hands-modal::backdrop {
+  background: rgba(2, 6, 11, .82);
+  backdrop-filter: blur(5px);
+}
+
+.hands-modal[open] {
+  animation: modal-enter .2s ease-out;
+}
+
+@keyframes modal-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.hands-modal-content {
+  max-height: min(85dvh, 760px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.hands-modal-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+
+  padding: 22px 23px 18px;
+
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 15px;
+
+  background:
+    linear-gradient(
+      135deg,
+      #172638,
+      #0c1520 75%
+    );
+
+  border-bottom: 1px solid var(--border);
+}
+
+.hands-eyebrow {
+  color: var(--gold);
+  font-size: 9px;
+  font-weight: bold;
+  letter-spacing: 2px;
+}
+
+.hands-modal-header h2 {
+  margin: 7px 0 5px;
+
+  color: var(--gold-light);
+  font-family: Georgia, serif;
+  font-size: 25px;
+}
+
+.hands-modal-header p {
+  margin: 0;
+
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.hands-close {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+
+  display: grid;
+  place-items: center;
+
+  border: 1px solid var(--border);
+  border-radius: 50%;
+
+  background: rgba(255, 255, 255, .04);
+  color: var(--gold-light);
+
+  font-size: 23px;
+  line-height: 1;
+}
+
+.hands-close:hover {
+  background: rgba(198, 161, 91, .16);
+  border-color: var(--gold);
+}
+
+.hands-list {
+  padding: 8px 20px;
+}
+
+.hand-ranking {
+  min-height: 58px;
+  padding: 10px 3px;
+
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+
+  border-bottom: 1px solid rgba(255, 255, 255, .07);
+}
+
+.hand-ranking:last-child {
+  border-bottom: 0;
+}
+
+.hand-rank {
+  color: var(--gold);
+  font-family: Georgia, serif;
+  font-size: 14px;
+  font-weight: bold;
+}
+
+.hand-ranking strong {
+  display: block;
+  margin-bottom: 4px;
+
+  color: #f4f0e7;
+  font-size: 12px;
+}
+
+.hand-ranking p {
+  margin: 0;
+
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.hand-example {
+  padding: 6px 8px;
+
+  border: 1px solid rgba(198, 161, 91, .2);
+  border-radius: 5px;
+
+  background: rgba(198, 161, 91, .07);
+  color: var(--gold-light);
+
+  font-family: Georgia, serif;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.hands-modal-footer {
+  padding: 13px 20px;
+
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+
+  border-top: 1px solid var(--border);
+  background: #09111a;
+
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.hands-modal-footer span:first-child {
+  color: var(--gold-light);
+  font-weight: bold;
+  letter-spacing: 1px;
+}
+
+.hands-modal-footer b {
+  color: var(--gold);
+}
+
 /* =========================================================
-   16. TABLET
+   17. TABLET
 ========================================================= */
 
 @media (max-width: 1000px) {
@@ -883,25 +1059,30 @@ input:focus-visible {
     left: 76%;
   }
 
-  .seat-3 {
-    right: 1%;
-  }
-
-  .seat-5 {
-    left: 1%;
-  }
-
   .chat {
     width: min(100%, 650px);
   }
 
   .controls {
-    gap: 10px;
+    gap: 12px;
+  }
+
+  .action-buttons {
+    gap: 5px;
+  }
+
+  .action-buttons button {
+    min-width: 72px;
+    padding: 10px 9px;
+  }
+
+  .bet-control {
+    width: 175px;
   }
 }
 
 /* =========================================================
-   17. MOBILE
+   18. MOBILE
 ========================================================= */
 
 @media (max-width: 760px) {
@@ -933,7 +1114,8 @@ input:focus-visible {
 
   .lobby-button,
   .balance,
-  .profile {
+  .profile,
+  .hands-button {
     min-height: 32px;
     padding: 7px 8px;
     font-size: 10px;
@@ -948,7 +1130,6 @@ input:focus-visible {
     flex: 1;
 
     padding: 58px 0 20px;
-
     gap: 24px;
   }
 
@@ -957,7 +1138,6 @@ input:focus-visible {
     left: 10px;
 
     max-width: calc(100% - 20px);
-
     padding: 7px 9px;
 
     font-size: 9px;
@@ -970,8 +1150,6 @@ input:focus-visible {
 
     margin: 12px auto 24px;
   }
-
-  /* Jogadores compactos e proporcionais */
 
   .seat {
     width: clamp(88px, 24vw, 116px);
@@ -986,7 +1164,6 @@ input:focus-visible {
   .seat .avatar {
     width: clamp(27px, 7vw, 34px);
     height: clamp(27px, 7vw, 34px);
-
     flex-basis: clamp(27px, 7vw, 34px);
 
     border-width: 1px;
@@ -1007,44 +1184,35 @@ input:focus-visible {
     font-size: 7px;
   }
 
-  /* Posições fixas para a tela mobile */
-
   .seat-1 {
     top: 8%;
     left: 25%;
-
     transform: translate(-50%, -50%);
   }
 
   .seat-2 {
     top: 8%;
     left: 75%;
-
     transform: translate(-50%, -50%);
   }
 
   .seat-3 {
     top: 49%;
     right: 1%;
-
     transform: translate(0, -50%);
   }
 
   .seat-4 {
     bottom: 8%;
     left: 25%;
-
     transform: translate(-50%, 50%);
   }
 
   .seat-5 {
     top: 49%;
     left: 1%;
-
     transform: translate(0, -50%);
   }
-
-  /* Cartas dos jogadores */
 
   .seat > .player-cards {
     bottom: calc(100% + 4px);
@@ -1055,8 +1223,6 @@ input:focus-visible {
     width: clamp(20px, 6vw, 27px);
     font-size: clamp(11px, 3.5vw, 15px);
   }
-
-  /* Cartas comunitárias */
 
   .community {
     top: 45%;
@@ -1084,8 +1250,6 @@ input:focus-visible {
     white-space: normal;
   }
 
-  /* Jogador principal */
-
   .local-player {
     bottom: -4%;
     gap: 5px;
@@ -1094,7 +1258,6 @@ input:focus-visible {
   .local-player > .seat {
     width: clamp(120px, 38vw, 145px);
     min-height: 55px;
-
     padding: 5px;
   }
 
@@ -1117,7 +1280,7 @@ input:focus-visible {
     font-size: clamp(18px, 5.5vw, 22px);
   }
 
-  /* Chat fica abaixo da mesa */
+  /* Chat abaixo da mesa */
 
   .chat {
     position: relative;
@@ -1136,7 +1299,7 @@ input:focus-visible {
     height: 60px;
   }
 
-  /* Controles */
+  /* Controles em coluna: aposta primeiro */
 
   .controls {
     min-height: auto;
@@ -1144,12 +1307,29 @@ input:focus-visible {
     padding: 12px 9px 15px;
 
     display: flex;
-    justify-content: center;
+    flex-direction: column;
+    align-items: stretch;
 
-    gap: 8px;
+    gap: 10px;
   }
 
-  .controls button {
+  .bet-control {
+    order: 1;
+
+    width: 100%;
+    max-width: 480px;
+    margin: 0 auto;
+  }
+
+  .action-buttons {
+    order: 2;
+
+    width: 100%;
+    display: flex;
+    gap: 5px;
+  }
+
+  .action-buttons button {
     min-width: 0;
     min-height: 42px;
 
@@ -1161,18 +1341,187 @@ input:focus-visible {
     letter-spacing: 0;
   }
 
-  .bet-control {
-    width: min(100%, 380px);
-    flex: 1 1 100%;
+  .turn-indicator {
+    order: 3;
+
+    width: 100%;
+    min-width: 0;
+
+    font-size: 11px;
   }
 
-  .turn-indicator {
-    font-size: 11px;
+  /* Modal no celular */
+
+  .hands-modal {
+    width: calc(100% - 22px);
+    max-height: 86dvh;
+    border-radius: 12px;
+  }
+
+  .hands-modal-content {
+    max-height: 86dvh;
+  }
+
+  .hands-modal-header {
+    padding: 17px 16px 14px;
+  }
+
+  .hands-modal-header h2 {
+    font-size: 21px;
+  }
+
+  .hands-list {
+    padding: 6px 13px;
+  }
+
+  .hand-ranking {
+    grid-template-columns: 25px minmax(0, 1fr) auto;
+    gap: 7px;
+    min-height: 55px;
+  }
+
+  .hand-example {
+    padding: 5px 6px;
+    font-size: 9px;
+  }
+
+  .hands-modal-footer {
+    padding: 11px 13px;
+    font-size: 8px;
   }
 }
 
 /* =========================================================
-   18. SMALL MOBILE
+   19. PORTRAIT — REDISTRIBUIÇÃO DOS JOGADORES
+   Prioriza espaço entre os perfis e o centro da mesa.
+========================================================= */
+
+@media (max-width: 760px) and (orientation: portrait) {
+
+  .table-area {
+    width: calc(100% - 16px);
+    max-width: 560px;
+    margin-top: 16px;
+    margin-bottom: 30px;
+  }
+
+  .seat {
+    width: clamp(76px, 22vw, 108px);
+    min-height: 44px;
+
+    padding: 4px;
+    gap: 4px;
+  }
+
+  .seat .avatar {
+    width: clamp(23px, 6.5vw, 31px);
+    height: clamp(23px, 6.5vw, 31px);
+    flex-basis: clamp(23px, 6.5vw, 31px);
+  }
+
+  .player-info strong {
+    font-size: clamp(8px, 2.5vw, 10px);
+  }
+
+  .player-stack {
+    margin-top: 2px;
+    font-size: clamp(8px, 2.3vw, 9px);
+  }
+
+  .player-status {
+    min-height: 6px;
+    margin-top: 1px;
+    font-size: 6px;
+  }
+
+  /* Dois jogadores na parte superior */
+
+  .seat-1 {
+    top: 10%;
+    left: 25%;
+    transform: translate(-50%, -50%);
+  }
+
+  .seat-2 {
+    top: 10%;
+    left: 75%;
+    transform: translate(-50%, -50%);
+  }
+
+  /* Dois jogadores nas laterais, mais afastados do centro */
+
+  .seat-5 {
+    top: 39%;
+    left: 0;
+    transform: translateY(-50%);
+  }
+
+  .seat-3 {
+    top: 39%;
+    right: 0;
+    transform: translateY(-50%);
+  }
+
+  /* Quinto adversário na parte inferior */
+
+  .seat-4 {
+    bottom: 10%;
+    left: 50%;
+    transform: translate(-50%, 50%);
+  }
+
+  /* Centro da mesa com largura controlada */
+
+  .community {
+    top: 48%;
+    max-width: 56%;
+    gap: 5px;
+  }
+
+  .community-cards {
+    gap: 3px;
+  }
+
+  .community .card {
+    width: clamp(21px, 6.2vw, 29px);
+    font-size: clamp(12px, 3.8vw, 16px);
+  }
+
+  .pot {
+    padding: 5px 9px;
+    font-size: 9px;
+  }
+
+  .hand-message {
+    font-size: 8px;
+  }
+
+  /* Jogador principal permanece abaixo dos adversários */
+
+  .local-player {
+    bottom: -4%;
+    transform: translate(-50%, 18%);
+    gap: 4px;
+  }
+
+  .local-player > .seat {
+    width: clamp(112px, 34vw, 138px);
+    min-height: 51px;
+  }
+
+  .local-player .avatar {
+    width: 34px;
+    height: 34px;
+    flex-basis: 34px;
+  }
+
+  .local-player .card {
+    width: clamp(31px, 9vw, 38px);
+  }
+}
+
+/* =========================================================
+   20. SMALL MOBILE
 ========================================================= */
 
 @media (max-width: 420px) {
@@ -1196,7 +1545,8 @@ input:focus-visible {
   }
 
   .lobby-button,
-  .balance {
+  .balance,
+  .hands-button {
     padding: 6px;
     font-size: 9px;
   }
@@ -1214,17 +1564,17 @@ input:focus-visible {
   }
 
   .seat {
-    width: clamp(80px, 25vw, 100px);
-    min-height: 43px;
+    width: clamp(76px, 23vw, 96px);
+    min-height: 42px;
 
     gap: 4px;
     padding: 4px;
   }
 
   .seat .avatar {
-    width: 26px;
-    height: 26px;
-    flex-basis: 26px;
+    width: 25px;
+    height: 25px;
+    flex-basis: 25px;
   }
 
   .player-info strong,
@@ -1236,55 +1586,23 @@ input:focus-visible {
     font-size: 6px;
   }
 
-  /* Mantém os assentos afastados das cartas centrais */
-
-  .seat-1 {
-    top: 8%;
-    left: 25%;
-  }
-
-  .seat-2 {
-    top: 8%;
-    left: 75%;
-  }
-
-  .seat-3 {
-    top: 49%;
-    right: 1%;
-  }
-
-  .seat-4 {
-    bottom: 8%;
-    left: 25%;
-  }
-
-  .seat-5 {
-    top: 49%;
-    left: 1%;
-  }
-
   .seat .card {
     width: 21px;
     font-size: 12px;
   }
 
   .community {
-    top: 45%;
     gap: 5px;
   }
 
   .community .card {
-    width: clamp(21px, 6.5vw, 25px);
+    width: clamp(20px, 6vw, 25px);
     font-size: 12px;
   }
 
   .pot {
     padding: 4px 8px;
     font-size: 8px;
-  }
-
-  .local-player {
-    bottom: -4%;
   }
 
   .local-player > .seat {
@@ -1304,11 +1622,15 @@ input:focus-visible {
   }
 
   .controls {
-    gap: 4px;
+    gap: 8px;
     padding: 10px 5px 13px;
   }
 
-  .controls button {
+  .action-buttons {
+    gap: 4px;
+  }
+
+  .action-buttons button {
     min-height: 39px;
     padding: 7px 2px;
     font-size: 8px;
@@ -1316,23 +1638,38 @@ input:focus-visible {
 }
 
 /* =========================================================
-   19. VERY SMALL MOBILE
+   21. VERY SMALL MOBILE
 ========================================================= */
 
 @media (max-width: 340px) {
 
+  .brand {
+    gap: 4px;
+  }
+
+  .brand-icon {
+    font-size: 20px;
+  }
+
+  .lobby-button,
+  .balance,
+  .hands-button {
+    padding: 5px;
+    font-size: 8px;
+  }
+
   .seat {
-    width: 76px;
-    min-height: 40px;
+    width: 72px;
+    min-height: 39px;
 
     gap: 3px;
     padding: 3px;
   }
 
   .seat .avatar {
-    width: 23px;
-    height: 23px;
-    flex-basis: 23px;
+    width: 22px;
+    height: 22px;
+    flex-basis: 22px;
   }
 
   .player-info strong,
@@ -1346,7 +1683,7 @@ input:focus-visible {
   }
 
   .community .card {
-    width: 19px;
+    width: 18px;
     font-size: 10px;
   }
 
@@ -1358,18 +1695,32 @@ input:focus-visible {
     width: 29px;
   }
 
-  .controls button {
+  .action-buttons button {
     font-size: 7px;
+  }
+
+  .hand-ranking {
+    grid-template-columns: 21px minmax(0, 1fr) auto;
+    gap: 5px;
+  }
+
+  .hand-ranking strong {
+    font-size: 10px;
+  }
+
+  .hand-ranking p {
+    font-size: 9px;
+  }
+
+  .hand-example {
+    font-size: 8px;
+    padding: 4px;
   }
 }
 
 /* =========================================================
-   20. SAFETY: PREVENT UNEXPECTED HORIZONTAL OVERFLOW
+   22. GENERAL SAFETY
 ========================================================= */
-
-img {
-  max-width: 100%;
-}
 
 .chat,
 .table-area,
