@@ -5,7 +5,7 @@
    Firebase Authentication + Cloud Firestore
    ========================================================= */
 
-import { auth } from "../firebase/firebaseConfig.js";
+import { auth } from "./firebase/firebaseConfig.js";
 
 import {
   onAuthStateChanged
@@ -14,7 +14,7 @@ import {
 import {
   getPlayerProfile,
   addPlayerChips
-} from "../firebase/profile.js";
+} from "./firebase/profile.js";
 
 
 document.addEventListener("DOMContentLoaded", () => {

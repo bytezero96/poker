@@ -5,7 +5,7 @@
    Firebase Authentication + Cloud Firestore
    ========================================================= */
 
-import { auth } from "../firebase/firebaseConfig.js";
+import { auth } from "./firebase/firebaseConfig.js";
 
 import {
   onAuthStateChanged,
@@ -15,7 +15,7 @@ import {
 import {
   getPlayerProfile,
   updatePlayerProfile
-} from "../firebase/profile.js";
+} from "./firebase/profile.js";
 
 /* =========================================================
    CONFIGURAÇÕES
