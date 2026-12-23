@@ -1917,3 +1917,65 @@ img {
   }
 
 }
+/* =====================================================
+   ROYAL FLUSH — CORREÇÃO DOS ASSENTOS NO MODO RETRATO
+   Preserva integralmente o layout landscape
+===================================================== */
+
+@media (max-width: 760px) and (orientation: portrait) {
+
+  /* ELENA — superior esquerdo */
+  .seat-1 {
+    top: 3% !important;
+    left: 24% !important;
+    right: auto !important;
+    bottom: auto !important;
+    transform: translateX(-50%) !important;
+  }
+
+  /* DMITRI — superior direito */
+  .seat-2 {
+    top: 3% !important;
+    left: 76% !important;
+    right: auto !important;
+    bottom: auto !important;
+    transform: translateX(-50%) !important;
+  }
+
+  /* MARCUS — lateral esquerda */
+  .seat-5 {
+    top: 49% !important;
+    left: 1% !important;
+    right: auto !important;
+    bottom: auto !important;
+    transform: translateY(-50%) !important;
+  }
+
+  /* SOPHIA — lateral direita */
+  .seat-3 {
+    top: 49% !important;
+    right: 1% !important;
+    left: auto !important;
+    bottom: auto !important;
+    transform: translateY(-50%) !important;
+  }
+
+  /* KENJI — parte inferior, acima do jogador local */
+  .seat-4 {
+    bottom: 20% !important;
+    left: 25% !important;
+    right: auto !important;
+    top: auto !important;
+    transform: translateX(-50%) !important;
+  }
+
+  /* VOCÊ — posição inferior central */
+  .local-player {
+    left: 50% !important;
+    bottom: -4% !important;
+    top: auto !important;
+    transform: translateX(-50%) !important;
+    z-index: 6;
+  }
+
+}
