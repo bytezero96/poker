@@ -1,4 +1,3 @@
-
 /* =========================================================
    ROYAL FLUSH — LOGIN SYSTEM
    Firebase Authentication + Cloud Firestore
@@ -9,12 +8,15 @@ import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   signInAnonymously,
+  signInWithPopup,
+  GoogleAuthProvider,
   updateProfile,
   onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 
 import {
   doc,
+  getDoc,
   runTransaction,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
@@ -30,9 +32,6 @@ const registerTab = document.getElementById("registerTab");
 
 const loginForm = document.getElementById("loginForm");
 
-const nameField = document.getElementById("nameField");
-const displayNameInput = document.getElementById("displayName");
-
 const emailInput = document.getElementById("email");
 const passwordInput = document.getElementById("password");
 
@@ -42,7 +41,17 @@ const submitText = document.getElementById("submitText");
 const guestButton = document.getElementById("guestButton");
 const guestText = guestButton.querySelector("span:last-child");
 
+const googleButton = document.getElementById("googleButton");
+
 const messageElement = document.getElementById("loginMessage");
+
+/* PROFILE MODAL */
+
+const profileModal = document.getElementById("profileModal");
+const profileForm = document.getElementById("profileForm");
+const profileNameInput = document.getElementById("profileName");
+const profileSubmit = document.getElementById("profileSubmit");
+const profileMessage = document.getElementById("profileMessage");
 
 /* =========================================================
    02. CONFIGURATION
@@ -52,8 +61,18 @@ const STARTING_CHIPS = 10000;
 const PROFILE_COLLECTION = "players";
 
 let currentMode = "login";
+
 let isProcessing = false;
+let authFlowStarted = false;
 let sessionRedirecting = false;
+
+let pendingUser = null;
+
+const googleProvider = new GoogleAuthProvider();
+
+googleProvider.setCustomParameters({
+  prompt: "select_account"
+});
 
 /* =========================================================
    03. MESSAGE SYSTEM
@@ -62,17 +81,31 @@ let sessionRedirecting = false;
 function showMessage(message = "", type = "success") {
   messageElement.textContent = message;
 
-  messageElement.classList.remove("show", "success", "error");
+  messageElement.classList.remove(
+    "show",
+    "success",
+    "error"
+  );
 
   if (!message) return;
 
   messageElement.classList.add("show");
+  messageElement.classList.add(type);
+}
 
-  if (type === "success") {
-    messageElement.classList.add("success");
-  } else {
-    messageElement.classList.add("error");
-  }
+function showProfileMessage(message = "", type = "error") {
+  profileMessage.textContent = message;
+
+  profileMessage.classList.remove(
+    "show",
+    "success",
+    "error"
+  );
+
+  if (!message) return;
+
+  profileMessage.classList.add("show");
+  profileMessage.classList.add(type);
 }
 
 /* =========================================================
@@ -84,13 +117,17 @@ function setLoading(loading, message = "") {
 
   submitButton.disabled = loading;
   guestButton.disabled = loading;
+  googleButton.disabled = loading;
 
   loginTab.disabled = loading;
   registerTab.disabled = loading;
 
+  profileSubmit.disabled = loading;
+
   if (loading) {
     submitText.textContent = message || "AGUARDE...";
     guestText.textContent = "Aguarde...";
+
     return;
   }
 
@@ -115,10 +152,6 @@ function setMode(mode) {
 
   loginTab.classList.toggle("active", isLogin);
   registerTab.classList.toggle("active", !isLogin);
-
-  nameField.style.display = isLogin ? "none" : "flex";
-
-  displayNameInput.required = !isLogin;
 
   passwordInput.autocomplete = isLogin
     ? "current-password"
@@ -180,6 +213,15 @@ function translateFirebaseError(error) {
     "auth/unauthorized-domain":
       "Este domínio não está autorizado no Firebase.",
 
+    "auth/popup-closed-by-user":
+      "A janela de autenticação foi fechada antes da conclusão.",
+
+    "auth/popup-blocked":
+      "O navegador bloqueou a janela de autenticação. Permita pop-ups e tente novamente.",
+
+    "auth/cancelled-popup-request":
+      "Uma solicitação de autenticação já está em andamento.",
+
     "permission-denied":
       "O acesso ao perfil foi bloqueado pelas regras do Firestore."
   };
@@ -189,7 +231,37 @@ function translateFirebaseError(error) {
 }
 
 /* =========================================================
-   07. CREATE OR LOAD PLAYER PROFILE
+   07. PROFILE MODAL
+   ========================================================= */
+
+function openProfileModal(user) {
+  pendingUser = user;
+
+  profileNameInput.value = user.displayName || "";
+
+  showProfileMessage("");
+
+  profileModal.classList.add("active");
+  profileModal.setAttribute("aria-hidden", "false");
+
+  document.body.style.overflow = "hidden";
+
+  setTimeout(() => {
+    profileNameInput.focus();
+  }, 150);
+}
+
+function closeProfileModal() {
+  profileModal.classList.remove("active");
+  profileModal.setAttribute("aria-hidden", "true");
+
+  document.body.style.overflow = "";
+
+  pendingUser = null;
+}
+
+/* =========================================================
+   08. CREATE OR LOAD PLAYER PROFILE
    ========================================================= */
 
 async function ensurePlayerProfile(user, requestedName = "") {
@@ -201,75 +273,79 @@ async function ensurePlayerProfile(user, requestedName = "") {
 
   const cleanName = requestedName.trim();
 
-  const profile = await runTransaction(db, async (transaction) => {
-    const snapshot = await transaction.get(profileRef);
+  const profile = await runTransaction(
+    db,
+    async (transaction) => {
 
-    /* EXISTING PROFILE */
+      const snapshot = await transaction.get(profileRef);
 
-    if (snapshot.exists()) {
-      const existing = snapshot.data();
+      /* EXISTING PROFILE */
 
-      const updates = {
+      if (snapshot.exists()) {
+        const existing = snapshot.data();
+
+        const updates = {
+          updatedAt: serverTimestamp()
+        };
+
+        if (cleanName) {
+          updates.displayName = cleanName;
+        } else if (!existing.displayName) {
+          updates.displayName =
+            user.displayName ||
+            `Jogador ${user.uid.slice(-4).toUpperCase()}`;
+        }
+
+        if (
+          typeof existing.chips !== "number" ||
+          !Number.isFinite(existing.chips)
+        ) {
+          updates.chips = STARTING_CHIPS;
+        }
+
+        transaction.update(profileRef, updates);
+
+        return {
+          ...existing,
+          ...updates
+        };
+      }
+
+      /* NEW PROFILE */
+
+      const playerName =
+        cleanName ||
+        user.displayName ||
+        `Visitante ${user.uid.slice(-4).toUpperCase()}`;
+
+      const newProfile = {
+        uid: user.uid,
+
+        displayName: playerName,
+
+        email: user.email || null,
+        isGuest: user.isAnonymous,
+
+        chips: STARTING_CHIPS,
+
+        handsPlayed: 0,
+        handsWon: 0,
+
+        createdAt: serverTimestamp(),
         updatedAt: serverTimestamp()
       };
 
-      if (cleanName && existing.displayName !== cleanName) {
-        updates.displayName = cleanName;
-      }
+      transaction.set(profileRef, newProfile);
 
-      if (!existing.displayName) {
-        updates.displayName =
-          user.displayName ||
-          `Jogador ${user.uid.slice(-4).toUpperCase()}`;
-      }
-
-      if (
-        typeof existing.chips !== "number" ||
-        !Number.isFinite(existing.chips)
-      ) {
-        updates.chips = STARTING_CHIPS;
-      }
-
-      transaction.update(profileRef, updates);
-
-      return {
-        ...existing,
-        ...updates
-      };
+      return newProfile;
     }
-
-    /* NEW PROFILE */
-
-    const playerName =
-      cleanName ||
-      user.displayName ||
-      `Visitante ${user.uid.slice(-4).toUpperCase()}`;
-
-    const newProfile = {
-      uid: user.uid,
-      displayName: playerName,
-      email: user.email || null,
-      isGuest: user.isAnonymous,
-
-      chips: STARTING_CHIPS,
-
-      handsPlayed: 0,
-      handsWon: 0,
-
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp()
-    };
-
-    transaction.set(profileRef, newProfile);
-
-    return newProfile;
-  });
+  );
 
   return profile;
 }
 
 /* =========================================================
-   08. LOCAL SESSION CACHE
+   09. LOCAL SESSION CACHE
    ========================================================= */
 
 function saveLocalSession(user, profile) {
@@ -291,24 +367,68 @@ function saveLocalSession(user, profile) {
 }
 
 /* =========================================================
-   09. COMPLETE LOGIN
+   10. REDIRECT TO LOBBY
    ========================================================= */
 
-async function finishLogin(user, requestedName = "") {
-  const profile = await ensurePlayerProfile(
-    user,
-    requestedName
+function redirectToLobby() {
+  sessionRedirecting = true;
+
+  window.location.replace("lobby.html");
+}
+
+/* =========================================================
+   11. FINISH AUTHENTICATED ACCESS
+   ========================================================= */
+
+async function finishAccountLogin(user) {
+  const profileRef = doc(
+    db,
+    PROFILE_COLLECTION,
+    user.uid
   );
 
+  const snapshot = await getDoc(profileRef);
+
+  /*
+   * Se ainda não existe perfil ou o perfil não possui
+   * nome, o usuário precisa definir seu nome de jogador.
+   */
+
   if (
-    requestedName.trim() &&
-    !user.isAnonymous &&
-    user.displayName !== requestedName.trim()
+    !snapshot.exists() ||
+    !snapshot.data().displayName
   ) {
+    openProfileModal(user);
+
+    setLoading(false);
+
+    return;
+  }
+
+  const profile = snapshot.data();
+
+  /*
+   * Sincroniza o nome do Firebase Authentication
+   * com o nome já salvo no Firestore.
+   */
+
+  if (user.displayName !== profile.displayName) {
     await updateProfile(user, {
-      displayName: requestedName.trim()
+      displayName: profile.displayName
     });
   }
+
+  saveLocalSession(user, profile);
+
+  redirectToLobby();
+}
+
+/* =========================================================
+   12. FINISH GUEST ACCESS
+   ========================================================= */
+
+async function finishGuestLogin(user) {
+  const profile = await ensurePlayerProfile(user);
 
   saveLocalSession(user, profile);
 
@@ -317,11 +437,11 @@ async function finishLogin(user, requestedName = "") {
     "success"
   );
 
-  window.location.replace("lobby.html");
+  redirectToLobby();
 }
 
 /* =========================================================
-   10. EMAIL LOGIN / REGISTRATION
+   13. EMAIL LOGIN / REGISTRATION
    ========================================================= */
 
 loginForm.addEventListener("submit", async (event) => {
@@ -331,24 +451,13 @@ loginForm.addEventListener("submit", async (event) => {
 
   const email = emailInput.value.trim();
   const password = passwordInput.value;
-  const displayName = displayNameInput.value.trim();
 
-  if (currentMode === "register" && !displayName) {
+  if (!email || !password) {
     showMessage(
-      "Informe o nome que aparecerá na mesa.",
+      "Preencha o e-mail e a senha.",
       "error"
     );
-    return;
-  }
 
-  if (
-    currentMode === "register" &&
-    displayName.length < 3
-  ) {
-    showMessage(
-      "O nome de jogador precisa ter pelo menos 3 caracteres.",
-      "error"
-    );
     return;
   }
 
@@ -357,58 +466,108 @@ loginForm.addEventListener("submit", async (event) => {
       "A senha precisa ter pelo menos 6 caracteres.",
       "error"
     );
+
     return;
   }
 
   setLoading(true);
 
+  authFlowStarted = true;
+
+  showMessage("");
+
   try {
     if (currentMode === "register") {
+
+      /*
+       * Primeiro criamos a conta.
+       * O nome de jogador será solicitado no modal.
+       */
+
       const credential = await createUserWithEmailAndPassword(
         auth,
         email,
         password
       );
 
-      await updateProfile(credential.user, {
-        displayName
-      });
-
-      await finishLogin(
-        credential.user,
-        displayName
-      );
+      await finishAccountLogin(credential.user);
 
     } else {
+
       const credential = await signInWithEmailAndPassword(
         auth,
         email,
         password
       );
 
-      await finishLogin(credential.user);
+      await finishAccountLogin(credential.user);
     }
 
   } catch (error) {
-    console.error("Royal Flush Authentication:", error);
+    console.error(
+      "Royal Flush Email Authentication:",
+      error
+    );
 
     showMessage(
       translateFirebaseError(error),
       "error"
     );
 
+    authFlowStarted = false;
+
     setLoading(false);
   }
 });
 
 /* =========================================================
-   11. GUEST LOGIN
+   14. GOOGLE LOGIN
+   ========================================================= */
+
+googleButton.addEventListener("click", async () => {
+  if (isProcessing) return;
+
+  setLoading(true, "CONECTANDO AO GOOGLE...");
+
+  authFlowStarted = true;
+
+  showMessage("");
+
+  try {
+    const credential = await signInWithPopup(
+      auth,
+      googleProvider
+    );
+
+    await finishAccountLogin(credential.user);
+
+  } catch (error) {
+    console.error(
+      "Royal Flush Google Authentication:",
+      error
+    );
+
+    showMessage(
+      translateFirebaseError(error),
+      "error"
+    );
+
+    authFlowStarted = false;
+
+    setLoading(false);
+  }
+});
+
+/* =========================================================
+   15. GUEST LOGIN
    ========================================================= */
 
 guestButton.addEventListener("click", async () => {
   if (isProcessing) return;
 
   setLoading(true, "ENTRANDO COMO VISITANTE...");
+
+  authFlowStarted = true;
 
   showMessage(
     "Preparando suas 10.000 fichas virtuais...",
@@ -418,25 +577,194 @@ guestButton.addEventListener("click", async () => {
   try {
     let user = auth.currentUser;
 
-    if (!user) {
-      const credential = await signInAnonymously(auth);
-      user = credential.user;
-    }
+    /*
+     * Uma conta autenticada não pode ser confundida
+     * com uma identidade anônima.
+     */
 
-    if (!user.isAnonymous) {
+    if (user && !user.isAnonymous) {
       showMessage(
-        "Você já está conectado a uma conta. Saia dela antes de entrar como visitante.",
+        "Você já está conectado a uma conta. Utilize essa conta ou encerre a sessão antes de entrar como visitante.",
         "error"
       );
 
+      authFlowStarted = false;
+
       setLoading(false);
+
       return;
     }
 
-    await finishLogin(user);
+    /*
+     * Cria uma identidade anônima apenas quando
+     * ainda não existe uma identidade de visitante.
+     */
+
+    if (!user) {
+      const credential = await signInAnonymously(auth);
+
+      user = credential.user;
+    }
+
+    if (!user || !user.isAnonymous) {
+      throw new Error(
+        "Não foi possível estabelecer uma identidade de visitante."
+      );
+    }
+
+    await finishGuestLogin(user);
 
   } catch (error) {
-    console.error("Royal Flush Guest Login:", error);
+    console.error(
+      "Royal Flush Guest Authentication:",
+      error
+    );
+
+    showMessage(
+      translateFirebaseError(error),
+      "error"
+    );
+
+    authFlowStarted = false;
+
+    setLoading(false);
+  }
+});
+
+/* =========================================================
+   16. SAVE PLAYER PROFILE NAME
+   ========================================================= */
+
+profileForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+
+  if (isProcessing || !pendingUser) return;
+
+  const requestedName = profileNameInput.value.trim();
+
+  if (requestedName.length < 3) {
+    showProfileMessage(
+      "Seu nome precisa ter pelo menos 3 caracteres."
+    );
+
+    return;
+  }
+
+  if (requestedName.length > 24) {
+    showProfileMessage(
+      "Seu nome pode ter no máximo 24 caracteres."
+    );
+
+    return;
+  }
+
+  setLoading(true);
+
+  profileSubmit.textContent = "SALVANDO PERFIL...";
+
+  showProfileMessage("");
+
+  try {
+    const user = pendingUser;
+
+    /*
+     * Atualiza o nome no Firebase Authentication.
+     */
+
+    await updateProfile(user, {
+      displayName: requestedName
+    });
+
+    /*
+     * Cria ou atualiza o perfil no Firestore.
+     * O saldo existente é preservado.
+     */
+
+    const profile = await ensurePlayerProfile(
+      user,
+      requestedName
+    );
+
+    saveLocalSession(user, profile);
+
+    closeProfileModal();
+
+    redirectToLobby();
+
+  } catch (error) {
+    console.error(
+      "Royal Flush Profile Creation:",
+      error
+    );
+
+    showProfileMessage(
+      translateFirebaseError(error)
+    );
+
+    setLoading(false);
+
+    profileSubmit.textContent =
+      "CONFIRMAR NOME E CONTINUAR";
+  }
+});
+
+/* =========================================================
+   17. RESTORE EXISTING SESSION
+   ========================================================= */
+
+onAuthStateChanged(auth, async (user) => {
+
+  /*
+   * Não interfere em um login iniciado manualmente.
+   */
+
+  if (
+    !user ||
+    authFlowStarted ||
+    isProcessing ||
+    sessionRedirecting
+  ) {
+    return;
+  }
+
+  authFlowStarted = true;
+
+  sessionRedirecting = true;
+
+  try {
+
+    /*
+     * Visitante já autenticado:
+     * recupera seu perfil e mantém seu saldo.
+     */
+
+    if (user.isAnonymous) {
+      const profile = await ensurePlayerProfile(user);
+
+      saveLocalSession(user, profile);
+
+      redirectToLobby();
+
+      return;
+    }
+
+    /*
+     * Conta Google ou e-mail já autenticada:
+     * verifica se possui nome de jogador.
+     */
+
+    sessionRedirecting = false;
+
+    await finishAccountLogin(user);
+
+  } catch (error) {
+    console.error(
+      "Royal Flush Session Restoration:",
+      error
+    );
+
+    authFlowStarted = false;
+    sessionRedirecting = false;
 
     showMessage(
       translateFirebaseError(error),
@@ -448,37 +776,7 @@ guestButton.addEventListener("click", async () => {
 });
 
 /* =========================================================
-   12. RESTORE EXISTING SESSION
-   ========================================================= */
-
-onAuthStateChanged(auth, async (user) => {
-  if (!user || isProcessing || sessionRedirecting) {
-    return;
-  }
-
-  sessionRedirecting = true;
-
-  try {
-    const profile = await ensurePlayerProfile(user);
-
-    saveLocalSession(user, profile);
-
-    window.location.replace("lobby.html");
-
-  } catch (error) {
-    console.error("Royal Flush Session Restoration:", error);
-
-    sessionRedirecting = false;
-
-    showMessage(
-      translateFirebaseError(error),
-      "error"
-    );
-  }
-});
-
-/* =========================================================
-   13. INITIAL STATE
+   18. INITIAL STATE
    ========================================================= */
 
 setMode("login");
