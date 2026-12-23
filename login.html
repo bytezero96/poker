@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -8,10 +7,7 @@
 
   <title>Royal Flush Poker | Entrar</title>
 
-  <meta
-    name="description"
-    content="Entre no Royal Flush Poker e participe das mesas."
-  >
+  <meta name="description" content="Entre no Royal Flush Poker e participe das mesas.">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -26,54 +22,34 @@
 
 <body>
 
-  <!-- BACKGROUND -->
   <div class="login-background"></div>
   <div class="login-overlay"></div>
 
   <main class="login-page">
 
-    <!-- BRAND -->
     <a href="index.html" class="login-brand">
       <div class="brand-emblem">R</div>
-
       <span class="brand-name">Royal Flush</span>
-
       <span class="brand-subtitle">Private Poker Room</span>
     </a>
 
-    <!-- LOGIN CARD -->
     <section class="login-card">
 
       <div class="login-heading">
         <h1>Bem-vindo à mesa.</h1>
-
-        <p>
-          Entre na sua conta ou comece uma nova jornada.
-        </p>
+        <p>Entre na sua conta ou comece uma nova jornada.</p>
       </div>
 
-      <!-- AUTH TABS -->
       <div class="login-tabs">
-
-        <button
-          type="button"
-          class="login-tab active"
-          id="loginTab"
-        >
+        <button type="button" class="login-tab active" id="loginTab">
           Entrar
         </button>
 
-        <button
-          type="button"
-          class="login-tab"
-          id="registerTab"
-        >
+        <button type="button" class="login-tab" id="registerTab">
           Criar conta
         </button>
-
       </div>
 
-      <!-- FEEDBACK -->
       <div
         class="login-message"
         id="loginMessage"
@@ -81,30 +57,10 @@
         aria-live="polite"
       ></div>
 
-      <!-- AUTH FORM -->
       <form class="login-form" id="loginForm">
 
-        <!-- DISPLAY NAME -->
-        <div class="form-field" id="nameField" style="display: none;">
-
-          <label for="displayName">Nome de jogador</label>
-
-          <input
-            type="text"
-            id="displayName"
-            name="displayName"
-            placeholder="Como deseja ser chamado?"
-            autocomplete="nickname"
-            maxlength="24"
-          >
-
-        </div>
-
-        <!-- EMAIL -->
         <div class="form-field">
-
           <label for="email">E-mail</label>
-
           <input
             type="email"
             id="email"
@@ -113,14 +69,10 @@
             autocomplete="email"
             required
           >
-
         </div>
 
-        <!-- PASSWORD -->
         <div class="form-field">
-
           <label for="password">Senha</label>
-
           <input
             type="password"
             id="password"
@@ -130,36 +82,28 @@
             minlength="6"
             required
           >
-
         </div>
 
-        <!-- SUBMIT -->
-        <button
-          type="submit"
-          class="login-submit"
-          id="submitButton"
-        >
+        <button type="submit" class="login-submit" id="submitButton">
           <span id="submitText">Entrar na conta</span>
         </button>
 
       </form>
 
-      <!-- DIVIDER -->
       <div class="login-divider">
-        <span>ou</span>
+        <span>ou continue com</span>
       </div>
 
-      <!-- GUEST ACCESS -->
-      <button
-        type="button"
-        class="guest-button"
-        id="guestButton"
-      >
+      <button type="button" class="google-button" id="googleButton">
+        <span class="google-icon">G</span>
+        <span>Continuar com Google</span>
+      </button>
+
+      <button type="button" class="guest-button" id="guestButton">
         <span class="guest-icon">♠</span>
         <span>Entrar como visitante</span>
       </button>
 
-      <!-- FOOTER -->
       <div class="login-card-footer">
         Ao entrar como visitante, você receberá
         <strong>10.000 fichas</strong> para começar.
@@ -169,7 +113,6 @@
 
     </section>
 
-    <!-- PAGE FOOTER -->
     <footer class="login-footer">
       ROYAL FLUSH POKER &copy; 2026
       <br>
@@ -178,7 +121,66 @@
 
   </main>
 
-  <!-- FIREBASE AUTHENTICATION -->
+  <!-- MODAL DE NOME DE PERFIL -->
+  <div
+    class="profile-modal"
+    id="profileModal"
+    aria-hidden="true"
+  >
+    <div class="profile-modal-backdrop"></div>
+
+    <section
+      class="profile-modal-card"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="profileModalTitle"
+    >
+
+      <div class="profile-modal-emblem">R</div>
+
+      <span class="profile-eyebrow">ROYAL FLUSH POKER</span>
+
+      <h2 id="profileModalTitle">Como devemos chamar você?</h2>
+
+      <p>
+        Escolha seu nome de jogador. Ele será exibido nas mesas e no lobby.
+      </p>
+
+      <form id="profileForm">
+
+        <div class="form-field">
+          <label for="profileName">Nome de jogador</label>
+
+          <input
+            type="text"
+            id="profileName"
+            maxlength="24"
+            minlength="3"
+            placeholder="Ex.: RoyalPlayer"
+            autocomplete="nickname"
+            required
+          >
+        </div>
+
+        <div class="profile-message" id="profileMessage"></div>
+
+        <button
+          type="submit"
+          class="login-submit"
+          id="profileSubmit"
+        >
+          Confirmar nome e continuar
+        </button>
+
+      </form>
+
+      <span class="profile-modal-note">
+        Seu nome poderá ser utilizado para identificá-lo nas partidas.
+      </span>
+
+    </section>
+  </div>
+
   <script type="module" src="js/login.js"></script>
 
 </body>
