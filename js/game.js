@@ -573,14 +573,8 @@ document.addEventListener("DOMContentLoaded", () => {
       elements.pot.textContent = money(pot);
     }
 
-    // O stack do jogador representa o saldo disponível
-    // nesta implementação de mesa.
-    if (elements.headerBalance) {
-      elements.headerBalance.textContent =
-        accountReady
-          ? money(players[0].stack)
-          : "—";
-    }
+    // O cabeçalho mostra o saldo persistido da conta.
+    // O stack temporário da mão é exibido apenas no assento do jogador.
   }
 
   // =========================================================
