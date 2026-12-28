@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -7,19 +8,28 @@
 
   <title>Royal Flush | Lobby</title>
 
+  <!-- GOOGLE FONTS -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+  <link
+    href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  >
 
+  <!-- STYLESHEET -->
   <link rel="stylesheet" href="css/lobby.css">
-  <script src="js/lobby.js" defer></script>
+
+  <!-- LOBBY ENGINE — FIREBASE MODULE -->
+  <script type="module" src="js/lobby.js"></script>
 </head>
 
 <body>
 
   <div class="lobby-background"></div>
   <div class="lobby-overlay"></div>
+
+  <!-- HEADER -->
 
   <header class="lobby-header">
 
@@ -39,7 +49,7 @@
 
         <div class="balance-value">
           <span class="chip-icon">◈</span>
-          <strong id="lobbyBalance">24.580</strong>
+          <strong id="lobbyBalance">Carregando...</strong>
         </div>
       </div>
 
@@ -50,7 +60,11 @@
   </header>
 
 
+  <!-- MAIN -->
+
   <main class="lobby-main">
+
+    <!-- INTRO -->
 
     <section class="lobby-intro">
 
@@ -70,15 +84,19 @@
     </section>
 
 
+    <!-- PUBLIC ROOMS -->
+
     <section class="rooms-section">
 
       <div class="section-heading">
+
         <div>
           <span class="section-kicker">ROYAL FLUSH CLUB</span>
           <h2>Salas disponíveis</h2>
         </div>
 
         <span class="rooms-count">05 SALAS</span>
+
       </div>
 
 
@@ -314,29 +332,41 @@
         <div class="private-icon">♠</div>
 
         <div class="private-text">
+
           <span class="section-kicker">YOUR TABLE. YOUR RULES.</span>
+
           <h2>Prefere jogar entre amigos?</h2>
 
           <p>
             Crie uma mesa privada, personalize a partida
             e convide seus amigos para jogar.
           </p>
+
         </div>
 
       </div>
 
-      <button class="private-button" id="openPrivateModal" type="button">
+      <button
+        class="private-button"
+        id="openPrivateModal"
+        type="button">
+
         <span class="plus-icon">+</span>
         CRIAR MESA PRIVADA
+
       </button>
 
     </section>
 
 
+    <!-- FOOTER -->
+
     <footer class="lobby-footer">
+
       <span>ROYAL FLUSH</span>
       <span>PRIVATE POKER CLUB</span>
       <span>VIRTUAL CHIPS · NO REAL MONEY</span>
+
     </footer>
 
   </main>
@@ -358,6 +388,8 @@
 
       </button>
 
+
+      <!-- PRIVATE TABLE FORM -->
 
       <div id="privateFormView">
 
@@ -394,11 +426,13 @@
             <label for="privateBuyin">VALOR DE ENTRADA</label>
 
             <select id="privateBuyin" required>
+
               <option value="500">500 fichas</option>
               <option value="1000">1.000 fichas</option>
               <option value="2500" selected>2.500 fichas</option>
               <option value="5000">5.000 fichas</option>
               <option value="10000">10.000 fichas</option>
+
             </select>
 
           </div>
@@ -421,8 +455,10 @@
 
 
           <button class="create-table-button" type="submit">
+
             CRIAR MESA
             <span>→</span>
+
           </button>
 
         </form>
@@ -473,9 +509,14 @@
         </div>
 
 
-        <button class="create-table-button" id="finishPrivateCreation" type="button">
+        <button
+          class="create-table-button"
+          id="finishPrivateCreation"
+          type="button">
+
           CONCLUIR
           <span>→</span>
+
         </button>
 
       </div>
@@ -484,6 +525,8 @@
 
   </div>
 
+
+  <!-- TOAST -->
 
   <div class="toast" id="lobbyToast"></div>
 
