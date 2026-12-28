@@ -1,4 +1,3 @@
-
 /* =========================================================
    ROYAL FLUSH — TEXAS HOLD'EM
    Jogo local contra cinco adversários controlados pelo computador.
@@ -13,7 +12,9 @@ import {
 
 import {
   getPlayerProfile,
-  updatePlayerChips
+  beginTableSession,
+  updateTableSessionStack,
+  finishTableSession
 } from "./firebase/profile.js";
 
 
@@ -118,6 +119,10 @@ document.addEventListener("DOMContentLoaded", () => {
   let accountProfile = null;
   let accountReady = false;
 
+  let tableSession = null;
+  let sessionId = null;
+  let sessionFinishing = false;
+
   let handStartingStack = 0;
   let handBalanceSaved = true;
   let balanceSaving = false;
@@ -194,34 +199,50 @@ document.addEventListener("DOMContentLoaded", () => {
 
     try {
       if (elements.message) {
-        elements.message.textContent =
-          "Carregando seu perfil...";
+        elements.message.textContent = "Carregando seu perfil...";
       }
 
       if (elements.turnIndicator) {
-        elements.turnIndicator.textContent =
-          "Conectando à conta...";
+        elements.turnIndicator.textContent = "Conectando à conta...";
       }
 
       await waitForAuthenticatedUser();
 
+      const params = new URLSearchParams(window.location.search);
+      const room = params.get("room");
+      const roomName = params.get("roomName") || "Mesa Royal Flush";
+      const buyin = Number(params.get("buyin"));
+
+      if (!room || !Number.isSafeInteger(buyin) || buyin <= 0) {
+        throw new Error("Dados da mesa inválidos. Volte ao lobby e entre novamente.");
+      }
+
+      // O Firestore debita o buy-in uma única vez e recupera sessões existentes.
+      tableSession = await beginTableSession({ room, roomName, buyin });
+
+      if (!tableSession || !tableSession.sessionId) {
+        throw new Error("Não foi possível iniciar a sessão da mesa.");
+      }
+
+      sessionId = tableSession.sessionId;
+
+      // Atualiza o saldo da conta depois do débito do buy-in.
       accountProfile = await getPlayerProfile();
 
       const balance = Number(accountProfile.chips);
+      const tableStack = Number(tableSession.stack);
 
-      if (!Number.isFinite(balance) || balance < 0) {
-        throw new Error("Saldo da conta inválido.");
+      if (
+        !Number.isFinite(balance) || balance < 0 ||
+        !Number.isFinite(tableStack) || tableStack < 0
+      ) {
+        throw new Error("Saldo da conta ou fichas da mesa inválidos.");
       }
 
-      // Saldo real do jogador autenticado.
-      players[0].stack = Math.floor(balance);
+      // O stack da mesa é independente do saldo geral da conta.
+      players[0].stack = Math.floor(tableStack);
 
-      // =====================================================
-      // CORREÇÃO PRINCIPAL:
-      // Os adversários precisam receber fichas para jogar.
-      // Essas fichas são fictícias e não alteram o Firebase.
-      // =====================================================
-
+      // Fichas fictícias dos adversários, sem gravação no Firebase.
       players.slice(1).forEach(player => {
         player.stack = BOT_STARTING_STACK;
       });
@@ -230,10 +251,7 @@ document.addEventListener("DOMContentLoaded", () => {
         accountProfile.displayName?.trim() || "Você";
 
       if (accountProfile.avatar) {
-        const filename = String(accountProfile.avatar)
-          .split("/")
-          .pop();
-
+        const filename = String(accountProfile.avatar).split("/").pop();
         const validAvatars = [
           "cyberpremium.png",
           "beauty.png",
@@ -244,60 +262,60 @@ document.addEventListener("DOMContentLoaded", () => {
         ];
 
         if (validAvatars.includes(filename)) {
-          players[0].avatar =
-            `assets/avatars/${filename}`;
+          players[0].avatar = `assets/avatars/${filename}`;
         }
       }
 
       accountReady = true;
+      handBalanceSaved = true;
 
-      dispatchBalanceUpdate(players[0].stack);
-
+      // O cabeçalho mostra o saldo da conta, não o stack da mesa.
+      dispatchBalanceUpdate(balance);
       updateInterface();
 
       if (elements.message) {
-        elements.message.textContent =
-          "Mesa preparada. Boa sorte!";
+        elements.message.textContent = "Mesa preparada. Boa sorte!";
       }
 
       if (elements.turnIndicator) {
-        elements.turnIndicator.textContent =
-          "Preparando primeira mão...";
+        elements.turnIndicator.textContent = "Preparando primeira mão...";
       }
 
       addMessage(
-        `Bem-vindo, ${players[0].name}. Seu saldo é ${money(players[0].stack)} fichas.`,
+        `Bem-vindo, ${players[0].name}. Buy-in: ${money(buyin)} fichas. Stack da mesa: ${money(players[0].stack)} fichas.`,
         true
       );
 
-      // Inicia a primeira mão automaticamente.
+      if (tableSession.resumed) {
+        addMessage(
+          "Sua sessão anterior foi recuperada. A partida continuará com as fichas salvas.",
+          true
+        );
+      }
+
       startHand();
 
     } catch (error) {
-      console.error(
-        "Erro ao inicializar jogador:",
-        error
-      );
+      console.error("Erro ao inicializar jogador:", error);
 
       accountReady = false;
       initializationStarted = false;
 
       if (elements.message) {
         elements.message.textContent =
-          "Não foi possível carregar sua conta.";
+          error.message || "Não foi possível carregar sua conta.";
       }
 
       if (elements.turnIndicator) {
         elements.turnIndicator.textContent =
-          "Verifique sua conexão e autenticação.";
+          "Verifique sua conexão, saldo e autenticação.";
       }
 
       addMessage(
-        "Erro ao carregar seu perfil. A partida não foi iniciada.",
+        error.message || "Erro ao carregar seu perfil. A partida não foi iniciada.",
         true
       );
 
-      // Se não houver autenticação, direciona para o login.
       if (
         error.message?.includes("não autenticado") ||
         error.message?.includes("Usuário não autenticado")
@@ -333,54 +351,38 @@ document.addEventListener("DOMContentLoaded", () => {
   async function persistHandBalance() {
     if (handBalanceSaved) return true;
     if (balanceSaving) return false;
-    if (!accountReady) return false;
+    if (!accountReady || !sessionId) return false;
 
     balanceSaving = true;
 
-    const finalStack = Math.max(
-      0,
-      Math.floor(players[0].stack)
-    );
+    const finalStack = Math.max(0, Math.floor(players[0].stack));
 
     try {
-      const updatedBalance =
-        await updatePlayerChips(finalStack);
-
-      players[0].stack = updatedBalance;
-
-      if (accountProfile) {
-        accountProfile.chips = updatedBalance;
-      }
-
+      // Persiste somente as fichas da sessão; não altera o saldo da conta.
+      await updateTableSessionStack(sessionId, finalStack);
       handBalanceSaved = true;
 
-      dispatchBalanceUpdate(updatedBalance);
-
       addMessage(
-        `Saldo atualizado: ${money(updatedBalance)} fichas.`,
+        `Fichas da mesa salvas: ${money(finalStack)}.`,
         true
       );
 
       return true;
 
     } catch (error) {
-      console.error(
-        "Erro ao salvar saldo:",
-        error
-      );
+      console.error("Erro ao salvar fichas da mesa:", error);
 
       if (elements.message) {
-        elements.message.textContent =
-          "Erro ao salvar seu saldo.";
+        elements.message.textContent = "Erro ao salvar suas fichas.";
       }
 
       if (elements.turnIndicator) {
         elements.turnIndicator.textContent =
-          "Partida pausada: falha ao salvar saldo.";
+          "Partida pausada: falha ao salvar as fichas.";
       }
 
       addMessage(
-        "Não foi possível salvar o resultado da mão. A próxima mão não será iniciada.",
+        "Não foi possível salvar o stack da mesa. A próxima mão não será iniciada.",
         true
       );
 
@@ -389,6 +391,87 @@ document.addEventListener("DOMContentLoaded", () => {
     } finally {
       balanceSaving = false;
     }
+  }
+
+  // =========================================================
+  // SAÍDA DA MESA E DEVOLUÇÃO DAS FICHAS
+  // =========================================================
+
+  async function leaveTable(event) {
+    if (event) event.preventDefault();
+
+    if (sessionFinishing) return;
+
+    if (!sessionId || !accountReady) {
+      window.location.href = "lobby.html";
+      return;
+    }
+
+    sessionFinishing = true;
+    clearTimers();
+    humanTurnActive = false;
+
+    const exitLink = $(".lobby-button");
+    if (exitLink) {
+      exitLink.setAttribute("aria-disabled", "true");
+      exitLink.style.pointerEvents = "none";
+    }
+
+    if (elements.message) {
+      elements.message.textContent =
+        "Salvando fichas e retornando ao lobby...";
+    }
+
+    try {
+      // Atualiza o stack disponível antes de encerrar a sessão.
+      // Apostas já colocadas no pote durante uma mão em andamento
+      // não são devolvidas ao sair.
+      const currentStack = Math.max(0, Math.floor(players[0].stack));
+      await updateTableSessionStack(sessionId, currentStack);
+
+      await finishTableSession(sessionId);
+
+      // Confirma o saldo atualizado no perfil antes de navegar.
+      accountProfile = await getPlayerProfile();
+      dispatchBalanceUpdate(accountProfile.chips);
+
+      addMessage(
+        `Sessão encerrada. Saldo da conta: ${money(accountProfile.chips)} fichas.`,
+        true
+      );
+
+      window.location.href = "lobby.html";
+
+    } catch (error) {
+      console.error("Erro ao sair da mesa:", error);
+
+      sessionFinishing = false;
+
+      if (exitLink) {
+        exitLink.removeAttribute("aria-disabled");
+        exitLink.style.pointerEvents = "";
+      }
+
+      if (elements.message) {
+        elements.message.textContent =
+          "Não foi possível encerrar a mesa. Tente novamente.";
+      }
+
+      if (elements.turnIndicator) {
+        elements.turnIndicator.textContent =
+          "Suas fichas continuam protegidas na sessão.";
+      }
+
+      addMessage(
+        "Falha ao devolver as fichas. Você permanece nesta mesa; tente sair novamente.",
+        true
+      );
+    }
+  }
+
+  const lobbyExit = $(".lobby-button");
+  if (lobbyExit) {
+    lobbyExit.addEventListener("click", leaveTable);
   }
 
   // =========================================================
@@ -1617,8 +1700,7 @@ document.addEventListener("DOMContentLoaded", () => {
       scheduleNextHand();
     }
   }
-
-  // =========================================================
+     // =========================================================
   // AVALIAÇÃO DE MÃOS
   // =========================================================
 
@@ -2063,6 +2145,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (!accountReady) return;
 
       if (
+        players[0].stack > 0 &&
         players.filter(player => player.stack > 0).length >= 2
       ) {
         startHand();
@@ -2079,7 +2162,9 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         addMessage(
-          "Partida encerrada. Aguarde uma nova mesa.",
+          players[0].stack <= 0
+            ? "Você ficou sem fichas nesta mesa. Use o botão Lobby para retornar."
+            : "Partida encerrada. Aguarde uma nova mesa.",
           true
         );
       }
