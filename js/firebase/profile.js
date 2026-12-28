@@ -2,6 +2,7 @@
 /* =========================================================
    ROYAL FLUSH — PLAYER PROFILE
    Firebase Authentication + Cloud Firestore
+   Gerenciamento de saldo e sessões de mesa
    ========================================================= */
 
 import { auth, db } from "./firebaseConfig.js";
@@ -10,7 +11,8 @@ import {
   doc,
   getDoc,
   runTransaction,
-  serverTimestamp
+  serverTimestamp,
+  deleteField
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
 const COLLECTION = "players";
@@ -19,6 +21,28 @@ const STARTING_CHIPS = 10000;
 function playerRef(uid) {
   return doc(db, COLLECTION, uid);
 }
+
+function getCurrentUser() {
+  const user = auth.currentUser;
+
+  if (!user) {
+    throw new Error("Usuário não autenticado.");
+  }
+
+  return user;
+}
+
+function createSessionId() {
+  if (crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+
+  return `RF-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+/* =========================================================
+   PLAYER PROFILE
+   ========================================================= */
 
 export async function getPlayerProfile() {
   const user = auth.currentUser;
@@ -41,10 +65,12 @@ export async function getPlayerProfile() {
   };
 }
 
-export async function updatePlayerProfile(data) {
-  const user = auth.currentUser;
+/* =========================================================
+   UPDATE PLAYER PROFILE
+   ========================================================= */
 
-  if (!user) throw new Error("Usuário não autenticado.");
+export async function updatePlayerProfile(data) {
+  const user = getCurrentUser();
 
   const allowed = {};
 
@@ -87,10 +113,13 @@ export async function updatePlayerProfile(data) {
   return getPlayerProfile();
 }
 
-export async function updatePlayerChips(chips) {
-  const user = auth.currentUser;
+/* =========================================================
+   UPDATE ACCOUNT CHIPS
+   Mantida para compatibilidade com o projeto.
+   ========================================================= */
 
-  if (!user) throw new Error("Usuário não autenticado.");
+export async function updatePlayerChips(chips) {
+  const user = getCurrentUser();
 
   const value = Number(chips);
 
@@ -115,10 +144,12 @@ export async function updatePlayerChips(chips) {
   return Math.floor(value);
 }
 
-export async function addPlayerChips(amount) {
-  const user = auth.currentUser;
+/* =========================================================
+   ADD / REMOVE ACCOUNT CHIPS
+   ========================================================= */
 
-  if (!user) throw new Error("Usuário não autenticado.");
+export async function addPlayerChips(amount) {
+  const user = getCurrentUser();
 
   const value = Math.floor(Number(amount));
 
@@ -143,5 +174,192 @@ export async function addPlayerChips(amount) {
     });
 
     return next;
+  });
+}
+
+/* =========================================================
+   BEGIN TABLE SESSION
+   Desconta o buy-in uma única vez.
+   Se a página for atualizada, recupera a sessão existente.
+   ========================================================= */
+
+export async function beginTableSession({
+  room,
+  roomName,
+  buyin
+}) {
+  const user = getCurrentUser();
+
+  const normalizedRoom = String(room || "").trim();
+  const normalizedName = String(roomName || "Mesa").trim();
+  const normalizedBuyin = Math.floor(Number(buyin));
+
+  if (!normalizedRoom) {
+    throw new Error("Mesa inválida.");
+  }
+
+  if (!Number.isFinite(normalizedBuyin) || normalizedBuyin <= 0) {
+    throw new Error("Buy-in inválido.");
+  }
+
+  const ref = playerRef(user.uid);
+  const newSessionId = createSessionId();
+
+  return runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(ref);
+
+    if (!snapshot.exists()) {
+      throw new Error("Perfil do jogador não encontrado.");
+    }
+
+    const profile = snapshot.data();
+    const currentSession = profile.activeTableSession;
+
+    // Já existe uma sessão: recuperar, sem novo desconto.
+    if (currentSession) {
+      const sameTable =
+        currentSession.room === normalizedRoom &&
+        Number(currentSession.buyin) === normalizedBuyin;
+
+      if (!sameTable) {
+        throw new Error(
+          "Você já possui uma mesa em andamento. Retorne à sessão anterior antes de entrar em outra."
+        );
+      }
+
+      return {
+        ...currentSession,
+        resumed: true
+      };
+    }
+
+    const balance = Math.floor(Number(profile.chips ?? 0));
+
+    if (balance < normalizedBuyin) {
+      throw new Error("Saldo insuficiente para entrar nesta mesa.");
+    }
+
+    const session = {
+      sessionId: newSessionId,
+      room: normalizedRoom,
+      roomName: normalizedName,
+      buyin: normalizedBuyin,
+      stack: normalizedBuyin,
+      createdAt: Date.now()
+    };
+
+    transaction.update(ref, {
+      chips: balance - normalizedBuyin,
+      activeTableSession: session,
+      updatedAt: serverTimestamp()
+    });
+
+    return {
+      ...session,
+      resumed: false
+    };
+  });
+}
+
+/* =========================================================
+   UPDATE TABLE STACK
+   Atualiza somente as fichas da sessão.
+   Não altera o saldo da conta.
+   ========================================================= */
+
+export async function updateTableSessionStack(sessionId, stack) {
+  const user = getCurrentUser();
+
+  const normalizedStack = Math.floor(Number(stack));
+
+  if (!sessionId) {
+    throw new Error("Identificador da sessão ausente.");
+  }
+
+  if (!Number.isFinite(normalizedStack) || normalizedStack < 0) {
+    throw new Error("Stack inválido.");
+  }
+
+  const ref = playerRef(user.uid);
+
+  return runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(ref);
+
+    if (!snapshot.exists()) {
+      throw new Error("Perfil não encontrado.");
+    }
+
+    const session = snapshot.data().activeTableSession;
+
+    if (!session || session.sessionId !== sessionId) {
+      throw new Error("Sessão de mesa não encontrada ou encerrada.");
+    }
+
+    transaction.update(ref, {
+      "activeTableSession.stack": normalizedStack,
+      updatedAt: serverTimestamp()
+    });
+
+    return normalizedStack;
+  });
+}
+
+/* =========================================================
+   FINISH TABLE SESSION
+   Devolve o stack à conta e encerra a sessão.
+   A transação impede devolução duplicada.
+   ========================================================= */
+
+export async function finishTableSession(sessionId) {
+  const user = getCurrentUser();
+
+  if (!sessionId) {
+    throw new Error("Identificador da sessão ausente.");
+  }
+
+  const ref = playerRef(user.uid);
+
+  return runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(ref);
+
+    if (!snapshot.exists()) {
+      throw new Error("Perfil não encontrado.");
+    }
+
+    const profile = snapshot.data();
+    const session = profile.activeTableSession;
+
+    if (!session) {
+      return {
+        finished: true,
+        alreadyFinished: true,
+        balance: Number(profile.chips ?? 0)
+      };
+    }
+
+    if (session.sessionId !== sessionId) {
+      throw new Error("A sessão informada não corresponde à mesa atual.");
+    }
+
+    const currentBalance = Math.floor(Number(profile.chips ?? 0));
+    const remainingStack = Math.max(
+      0,
+      Math.floor(Number(session.stack ?? 0))
+    );
+
+    const nextBalance = currentBalance + remainingStack;
+
+    transaction.update(ref, {
+      chips: nextBalance,
+      activeTableSession: deleteField(),
+      updatedAt: serverTimestamp()
+    });
+
+    return {
+      finished: true,
+      alreadyFinished: false,
+      balance: nextBalance,
+      returnedChips: remainingStack
+    };
   });
 }
