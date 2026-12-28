@@ -28,6 +28,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const BIG_BLIND = 200;
   const TURN_SECONDS = 20;
   const NEXT_HAND_DELAY = 5000;
+  const BOT_STARTING_STACK = 10000;
 
   const $ = selector => document.querySelector(selector);
 
@@ -114,16 +115,14 @@ document.addEventListener("DOMContentLoaded", () => {
   let turnEndsAt = 0;
   let humanTurnActive = false;
 
-  // =========================================================
-  // ESTADO FINANCEIRO
-  // =========================================================
-
   let accountProfile = null;
   let accountReady = false;
 
   let handStartingStack = 0;
   let handBalanceSaved = true;
   let balanceSaving = false;
+
+  let initializationStarted = false;
 
   const money = value =>
     Math.max(0, Math.floor(Number(value) || 0))
@@ -145,10 +144,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (unsubscribe) {
           unsubscribe();
+          unsubscribe = null;
         }
 
         if (!user) {
-          reject(new Error("Usuário não autenticado."));
+          reject(
+            new Error(
+              "Usuário não autenticado. Faça login novamente."
+            )
+          );
           return;
         }
 
@@ -163,7 +167,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
           completed = true;
 
-          if (unsubscribe) unsubscribe();
+          if (unsubscribe) {
+            unsubscribe();
+            unsubscribe = null;
+          }
 
           reject(error);
         }
@@ -171,6 +178,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       if (completed && unsubscribe) {
         unsubscribe();
+        unsubscribe = null;
       }
     });
   }
@@ -180,6 +188,10 @@ document.addEventListener("DOMContentLoaded", () => {
   // =========================================================
 
   async function initializePlayer() {
+    if (initializationStarted) return;
+
+    initializationStarted = true;
+
     try {
       if (elements.message) {
         elements.message.textContent =
@@ -201,7 +213,18 @@ document.addEventListener("DOMContentLoaded", () => {
         throw new Error("Saldo da conta inválido.");
       }
 
+      // Saldo real do jogador autenticado.
       players[0].stack = Math.floor(balance);
+
+      // =====================================================
+      // CORREÇÃO PRINCIPAL:
+      // Os adversários precisam receber fichas para jogar.
+      // Essas fichas são fictícias e não alteram o Firebase.
+      // =====================================================
+
+      players.slice(1).forEach(player => {
+        player.stack = BOT_STARTING_STACK;
+      });
 
       players[0].name =
         accountProfile.displayName?.trim() || "Você";
@@ -229,6 +252,7 @@ document.addEventListener("DOMContentLoaded", () => {
       accountReady = true;
 
       dispatchBalanceUpdate(players[0].stack);
+
       updateInterface();
 
       if (elements.message) {
@@ -246,12 +270,17 @@ document.addEventListener("DOMContentLoaded", () => {
         true
       );
 
+      // Inicia a primeira mão automaticamente.
       startHand();
 
     } catch (error) {
-      console.error("Erro ao inicializar jogador:", error);
+      console.error(
+        "Erro ao inicializar jogador:",
+        error
+      );
 
       accountReady = false;
+      initializationStarted = false;
 
       if (elements.message) {
         elements.message.textContent =
@@ -267,6 +296,16 @@ document.addEventListener("DOMContentLoaded", () => {
         "Erro ao carregar seu perfil. A partida não foi iniciada.",
         true
       );
+
+      // Se não houver autenticação, direciona para o login.
+      if (
+        error.message?.includes("não autenticado") ||
+        error.message?.includes("Usuário não autenticado")
+      ) {
+        setTimeout(() => {
+          window.location.href = "login.html";
+        }, 1800);
+      }
     }
   }
 
@@ -304,14 +343,6 @@ document.addEventListener("DOMContentLoaded", () => {
     );
 
     try {
-      /*
-       * Grava o saldo final em vez de aplicar novamente
-       * uma diferença sobre o saldo anterior.
-       *
-       * Isso evita duplicação caso a mesma gravação
-       * seja repetida após uma falha de comunicação.
-       */
-
       const updatedBalance =
         await updatePlayerChips(finalStack);
 
@@ -333,7 +364,10 @@ document.addEventListener("DOMContentLoaded", () => {
       return true;
 
     } catch (error) {
-      console.error("Erro ao salvar saldo:", error);
+      console.error(
+        "Erro ao salvar saldo:",
+        error
+      );
 
       if (elements.message) {
         elements.message.textContent =
@@ -718,7 +752,10 @@ document.addEventListener("DOMContentLoaded", () => {
       const index =
         (from + step + players.length) % players.length;
 
-      if (players[index].stack > 0) {
+      if (
+        players[index].stack > 0 &&
+        !players[index].folded
+      ) {
         return index;
       }
     }
@@ -787,18 +824,21 @@ document.addEventListener("DOMContentLoaded", () => {
     if (
       !accountReady ||
       balanceSaving ||
-      !handBalanceSaved
+      !handBalanceSaved ||
+      handRunning
     ) {
       return;
     }
 
     clearTimers();
 
-    if (
-      players.filter(player => player.stack > 0).length < 2
-    ) {
+    const playersWithChips =
+      players.filter(player => player.stack > 0);
+
+    if (playersWithChips.length < 2) {
       if (elements.message) {
-        elements.message.textContent = "Partida encerrada.";
+        elements.message.textContent =
+          "Partida encerrada.";
       }
 
       if (elements.turnIndicator) {
@@ -864,12 +904,7 @@ document.addEventListener("DOMContentLoaded", () => {
       players[bigBlindIndex].bet
     );
 
-    /*
-     * Blinds são apostas obrigatórias.
-     * Não contam como ação voluntária do jogador.
-     * Assim, o big blind ainda pode agir quando a rodada voltar.
-     */
-
+    // Blinds não contam como ações voluntárias.
     players.forEach(player => {
       player.acted =
         player.folded || player.allIn;
@@ -937,12 +972,7 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    /*
-     * Se restar apenas um jogador capaz de agir,
-     * não existe adversário que possa pagar uma nova aposta.
-     * A mesa segue diretamente para as próximas cartas.
-     */
-
+    // Sem adversários capazes de agir, revela o restante da mesa.
     if (playersAbleToAct().length <= 1) {
       runoutBoard();
       return;
@@ -966,6 +996,12 @@ document.addEventListener("DOMContentLoaded", () => {
       player.stack <= 0
     ) {
       currentPlayer = nextPlayer(currentPlayer);
+
+      if (currentPlayer === -1) {
+        runoutBoard();
+        return;
+      }
+
       beginTurn();
       return;
     }
@@ -1035,11 +1071,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const toCall =
           currentBet - players[0].bet;
 
-        /*
-         * O temporizador encerra a contagem,
-         * mas permite executar a ação automática.
-         */
-
+        // Mantém a autorização para a ação automática.
         humanTurnActive = true;
 
         if (toCall === 0) {
@@ -1065,6 +1097,11 @@ document.addEventListener("DOMContentLoaded", () => {
   function moveToNextPlayer() {
     if (activePlayers().length === 1) {
       awardUncontested();
+      return;
+    }
+
+    if (playersAbleToAct().length <= 1) {
+      runoutBoard();
       return;
     }
 
@@ -1122,11 +1159,10 @@ document.addEventListener("DOMContentLoaded", () => {
       currentBet - player.bet
     );
 
-    // -------------------------------------------------------
-    // CHECK
-    // -------------------------------------------------------
-
-    if (action === "check" && toCall > 0) {
+    if (
+      action === "check" &&
+      toCall > 0
+    ) {
       addMessage(
         "Não é possível dar check: existe uma aposta a pagar.",
         true
@@ -1139,10 +1175,7 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    // -------------------------------------------------------
-    // RAISE
-    // -------------------------------------------------------
-
+    // Validação de aumento.
     if (action === "raise") {
       const target = Math.floor(
         Number(raiseTotal)
@@ -1175,12 +1208,15 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
 
+    if (
+      !["fold", "check", "call", "raise", "allin"].includes(action)
+    ) {
+      return;
+    }
+
     clearTimers();
 
-    // -------------------------------------------------------
-    // FOLD
-    // -------------------------------------------------------
-
+    // FOLD.
     if (action === "fold") {
       player.folded = true;
       player.acted = true;
@@ -1189,10 +1225,7 @@ document.addEventListener("DOMContentLoaded", () => {
       addMessage(`${player.name} desistiu.`);
     }
 
-    // -------------------------------------------------------
-    // CHECK
-    // -------------------------------------------------------
-
+    // CHECK.
     if (action === "check") {
       player.acted = true;
       player.lastAction = "CHECK";
@@ -1200,10 +1233,7 @@ document.addEventListener("DOMContentLoaded", () => {
       addMessage(`${player.name} deu check.`);
     }
 
-    // -------------------------------------------------------
-    // CALL
-    // -------------------------------------------------------
-
+    // CALL.
     if (action === "call") {
       const paid = pay(player, toCall);
 
@@ -1218,10 +1248,7 @@ document.addEventListener("DOMContentLoaded", () => {
       );
     }
 
-    // -------------------------------------------------------
-    // RAISE
-    // -------------------------------------------------------
-
+    // RAISE.
     if (action === "raise") {
       const target = Math.floor(
         Number(raiseTotal)
@@ -1235,11 +1262,7 @@ document.addEventListener("DOMContentLoaded", () => {
       currentBet = target;
       minRaise = raiseBy;
 
-      /*
-       * Um aumento completo reabre a ação
-       * para os demais jogadores.
-       */
-
+      // Um aumento completo reabre a ação.
       players.forEach(other => {
         if (
           other.id !== playerIndex &&
@@ -1261,10 +1284,7 @@ document.addEventListener("DOMContentLoaded", () => {
       );
     }
 
-    // -------------------------------------------------------
-    // ALL-IN
-    // -------------------------------------------------------
-
+    // ALL-IN.
     if (action === "allin") {
       const target =
         player.bet + player.stack;
@@ -1281,16 +1301,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (target > previousBet) {
         currentBet = target;
 
-        /*
-         * All-in que alcança o aumento mínimo:
-         * reabre a ação normalmente.
-         *
-         * All-in curto:
-         * os jogadores que já agiram precisam
-         * completar a diferença ou desistir,
-         * mas não recebem novamente o direito de aumentar.
-         */
-
+        // Só reabre a ação se for um aumento completo.
         if (raiseBy >= minRaise) {
           minRaise = raiseBy;
 
@@ -1567,9 +1578,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (!handRunning) return;
 
-    const winner = activePlayers()[0];
+    const remaining = activePlayers();
 
-    if (!winner) return;
+    if (remaining.length !== 1) return;
+
+    const winner = remaining[0];
 
     winner.stack += pot;
 
@@ -1592,6 +1605,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     handRunning = false;
     phase = "complete";
+    currentPlayer = -1;
 
     updateInterface();
 
@@ -1606,16 +1620,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // =========================================================
   // AVALIAÇÃO DE MÃOS
-  //
-  // 8 Straight flush
-  // 7 Quadra
-  // 6 Full house
-  // 5 Flush
-  // 4 Sequência
-  // 3 Trinca
-  // 2 Dois pares
-  // 1 Um par
-  // 0 Carta alta
   // =========================================================
 
   function combinations(items, size) {
@@ -1857,12 +1861,6 @@ document.addEventListener("DOMContentLoaded", () => {
   function distributePot(sidePot) {
     let eligible = sidePot.eligible;
 
-    /*
-     * Proteção para situações excepcionais:
-     * se uma camada não tiver elegíveis, ela é
-     * entregue aos jogadores ativos da mão.
-     */
-
     if (!eligible.length) {
       eligible = activePlayers();
     }
@@ -1921,6 +1919,7 @@ document.addEventListener("DOMContentLoaded", () => {
     showdownInProgress = true;
     phase = "showdown";
     handRunning = false;
+    currentPlayer = -1;
 
     const contenders = activePlayers();
 
@@ -1933,7 +1932,11 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     if (!contenders.length) {
-      console.error("Showdown sem jogadores ativos.");
+      console.error(
+        "Showdown sem jogadores ativos."
+      );
+
+      showdownInProgress = false;
       return;
     }
 
@@ -1946,15 +1949,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const sidePots = buildSidePots();
 
     const totalDistributed = sidePots.reduce(
-      (total, sidePot) => total + sidePot.amount,
+      (total, sidePot) =>
+        total + sidePot.amount,
       0
     );
-
-    /*
-     * O valor distribuído deve corresponder ao pote.
-     * Se houver divergência, o sistema registra o erro
-     * em vez de criar ou apagar fichas silenciosamente.
-     */
 
     if (totalDistributed !== pot) {
       console.error(
@@ -2164,6 +2162,7 @@ document.addEventListener("DOMContentLoaded", () => {
     true
   );
 
+  updateInterface();
   initializePlayer();
 
 });
