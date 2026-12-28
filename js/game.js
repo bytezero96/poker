@@ -1,4 +1,3 @@
-
 /* =========================================================
    ROYAL FLUSH — TEXAS HOLD'EM
    Jogo local contra cinco adversários controlados pelo computador.
@@ -124,11 +123,11 @@ document.addEventListener("DOMContentLoaded", () => {
   let sessionId = null;
   let sessionFinishing = false;
 
+  let handStartingStack = 0;
   let handBalanceSaved = true;
   let balanceSaving = false;
 
   let initializationStarted = false;
-  let statsRecordedForHand = false;
 
   const money = value =>
     Math.max(0, Math.floor(Number(value) || 0))
@@ -215,16 +214,11 @@ document.addEventListener("DOMContentLoaded", () => {
       const buyin = Number(params.get("buyin"));
 
       if (!room || !Number.isSafeInteger(buyin) || buyin <= 0) {
-        throw new Error(
-          "Dados da mesa inválidos. Volte ao lobby e entre novamente."
-        );
+        throw new Error("Dados da mesa inválidos. Volte ao lobby e entre novamente.");
       }
 
-      tableSession = await beginTableSession({
-        room,
-        roomName,
-        buyin
-      });
+      // O Firestore debita o buy-in uma única vez e recupera sessões existentes.
+      tableSession = await beginTableSession({ room, roomName, buyin });
 
       if (!tableSession || !tableSession.sessionId) {
         throw new Error("Não foi possível iniciar a sessão da mesa.");
@@ -232,6 +226,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       sessionId = tableSession.sessionId;
 
+      // Atualiza o saldo da conta depois do débito do buy-in.
       accountProfile = await getPlayerProfile();
 
       const balance = Number(accountProfile.chips);
@@ -244,8 +239,10 @@ document.addEventListener("DOMContentLoaded", () => {
         throw new Error("Saldo da conta ou fichas da mesa inválidos.");
       }
 
+      // O stack da mesa é independente do saldo geral da conta.
       players[0].stack = Math.floor(tableStack);
 
+      // Fichas fictícias dos adversários, sem gravação no Firebase.
       players.slice(1).forEach(player => {
         player.stack = BOT_STARTING_STACK;
       });
@@ -255,7 +252,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
       if (accountProfile.avatar) {
         const filename = String(accountProfile.avatar).split("/").pop();
-
         const validAvatars = [
           "cyberpremium.png",
           "beauty.png",
@@ -273,6 +269,7 @@ document.addEventListener("DOMContentLoaded", () => {
       accountReady = true;
       handBalanceSaved = true;
 
+      // O cabeçalho mostra o saldo da conta, não o stack da mesa.
       dispatchBalanceUpdate(balance);
       updateInterface();
 
@@ -281,8 +278,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       if (elements.turnIndicator) {
-        elements.turnIndicator.textContent =
-          "Preparando primeira mão...";
+        elements.turnIndicator.textContent = "Preparando primeira mão...";
       }
 
       addMessage(
@@ -359,14 +355,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
     balanceSaving = true;
 
-    const finalStack = Math.max(
-      0,
-      Math.floor(players[0].stack)
-    );
+    const finalStack = Math.max(0, Math.floor(players[0].stack));
 
     try {
+      // Persiste somente as fichas da sessão; não altera o saldo da conta.
       await updateTableSessionStack(sessionId, finalStack);
-
       handBalanceSaved = true;
 
       addMessage(
@@ -401,29 +394,6 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // =========================================================
-  // ESTATÍSTICAS
-  // =========================================================
-
-  function recordHumanResult(won) {
-    if (statsRecordedForHand) return;
-
-    statsRecordedForHand = true;
-
-    try {
-      if (window.RoyalFlushProfile?.recordHand) {
-        window.RoyalFlushProfile.recordHand(
-          won ? "win" : "loss"
-        );
-      }
-    } catch (error) {
-      console.warn(
-        "Não foi possível registrar as estatísticas da mão:",
-        error
-      );
-    }
-  }
-
-  // =========================================================
   // SAÍDA DA MESA E DEVOLUÇÃO DAS FICHAS
   // =========================================================
 
@@ -442,7 +412,6 @@ document.addEventListener("DOMContentLoaded", () => {
     humanTurnActive = false;
 
     const exitLink = $(".lobby-button");
-
     if (exitLink) {
       exitLink.setAttribute("aria-disabled", "true");
       exitLink.style.pointerEvents = "none";
@@ -454,15 +423,15 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     try {
-      const currentStack = Math.max(
-        0,
-        Math.floor(players[0].stack)
-      );
-
+      // Atualiza o stack disponível antes de encerrar a sessão.
+      // Apostas já colocadas no pote durante uma mão em andamento
+      // não são devolvidas ao sair.
+      const currentStack = Math.max(0, Math.floor(players[0].stack));
       await updateTableSessionStack(sessionId, currentStack);
 
       await finishTableSession(sessionId);
 
+      // Confirma o saldo atualizado no perfil antes de navegar.
       accountProfile = await getPlayerProfile();
       dispatchBalanceUpdate(accountProfile.chips);
 
@@ -501,7 +470,6 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   const lobbyExit = $(".lobby-button");
-
   if (lobbyExit) {
     lobbyExit.addEventListener("click", leaveTable);
   }
@@ -570,8 +538,9 @@ document.addEventListener("DOMContentLoaded", () => {
       window.crypto &&
       window.crypto.getRandomValues
     ) {
-      const limit =
-        Math.floor(0x100000000 / max) * max;
+      const limit = Math.floor(
+        0x100000000 / max
+      ) * max;
 
       const array = new Uint32Array(1);
       let value;
@@ -701,7 +670,10 @@ document.addEventListener("DOMContentLoaded", () => {
         currentPlayer === index && handRunning
       );
 
-      seat.classList.toggle("folded", player.folded);
+      seat.classList.toggle(
+        "folded",
+        player.folded
+      );
 
       seat.classList.toggle(
         "all-in-player",
@@ -773,7 +745,8 @@ document.addEventListener("DOMContentLoaded", () => {
     elements.betAmount.max = maximumTotal;
     elements.betAmount.value = suggested;
 
-    elements.betValue.textContent = money(suggested);
+    elements.betValue.textContent =
+      money(suggested);
 
     elements.betMin.textContent =
       `Mín. ${money(minimumAllowed)}`;
@@ -947,7 +920,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (playersWithChips.length < 2) {
       if (elements.message) {
-        elements.message.textContent = "Partida encerrada.";
+        elements.message.textContent =
+          "Partida encerrada.";
       }
 
       if (elements.turnIndicator) {
@@ -962,8 +936,8 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
+    handStartingStack = players[0].stack;
     handBalanceSaved = false;
-    statsRecordedForHand = false;
 
     handNumber++;
 
@@ -1013,6 +987,7 @@ document.addEventListener("DOMContentLoaded", () => {
       players[bigBlindIndex].bet
     );
 
+    // Blinds não contam como ações voluntárias.
     players.forEach(player => {
       player.acted =
         player.folded || player.allIn;
@@ -1080,25 +1055,10 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    const able = playersAbleToAct();
-
-    // Ninguém pode agir: revela as cartas restantes.
-    if (able.length === 0) {
+    // Sem adversários capazes de agir, revela o restante da mesa.
+    if (playersAbleToAct().length <= 1) {
       runoutBoard();
       return;
-    }
-
-    // Se só existe um jogador capaz de agir, ele ainda
-    // precisa poder pagar ou desistir de uma aposta pendente.
-    if (able.length === 1) {
-      const solePlayer = able[0];
-
-      if (solePlayer.bet >= currentBet) {
-        runoutBoard();
-        return;
-      }
-
-      currentPlayer = solePlayer.id;
     }
 
     if (currentRoundComplete()) {
@@ -1194,6 +1154,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const toCall =
           currentBet - players[0].bet;
 
+        // Mantém a autorização para a ação automática.
         humanTurnActive = true;
 
         if (toCall === 0) {
@@ -1222,25 +1183,8 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    const able = playersAbleToAct();
-
-    if (able.length === 0) {
+    if (playersAbleToAct().length <= 1) {
       runoutBoard();
-      return;
-    }
-
-    // Um único jogador ainda pode precisar responder
-    // a uma aposta feita por um adversário all-in.
-    if (able.length === 1) {
-      const solePlayer = able[0];
-
-      if (solePlayer.bet >= currentBet) {
-        runoutBoard();
-        return;
-      }
-
-      currentPlayer = solePlayer.id;
-      beginTurn();
       return;
     }
 
@@ -1314,8 +1258,11 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
+    // Validação de aumento.
     if (action === "raise") {
-      const target = Math.floor(Number(raiseTotal));
+      const target = Math.floor(
+        Number(raiseTotal)
+      );
 
       const maximum =
         player.bet + player.stack;
@@ -1352,6 +1299,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     clearTimers();
 
+    // FOLD.
     if (action === "fold") {
       player.folded = true;
       player.acted = true;
@@ -1360,6 +1308,7 @@ document.addEventListener("DOMContentLoaded", () => {
       addMessage(`${player.name} desistiu.`);
     }
 
+    // CHECK.
     if (action === "check") {
       player.acted = true;
       player.lastAction = "CHECK";
@@ -1367,6 +1316,7 @@ document.addEventListener("DOMContentLoaded", () => {
       addMessage(`${player.name} deu check.`);
     }
 
+    // CALL.
     if (action === "call") {
       const paid = pay(player, toCall);
 
@@ -1381,8 +1331,11 @@ document.addEventListener("DOMContentLoaded", () => {
       );
     }
 
+    // RAISE.
     if (action === "raise") {
-      const target = Math.floor(Number(raiseTotal));
+      const target = Math.floor(
+        Number(raiseTotal)
+      );
 
       const raiseBy = target - currentBet;
       const paid = target - player.bet;
@@ -1392,6 +1345,7 @@ document.addEventListener("DOMContentLoaded", () => {
       currentBet = target;
       minRaise = raiseBy;
 
+      // Um aumento completo reabre a ação.
       players.forEach(other => {
         if (
           other.id !== playerIndex &&
@@ -1413,6 +1367,7 @@ document.addEventListener("DOMContentLoaded", () => {
       );
     }
 
+    // ALL-IN.
     if (action === "allin") {
       const target =
         player.bet + player.stack;
@@ -1429,6 +1384,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (target > previousBet) {
         currentBet = target;
 
+        // Só reabre a ação se for um aumento completo.
         if (raiseBy >= minRaise) {
           minRaise = raiseBy;
 
@@ -1665,17 +1621,8 @@ document.addEventListener("DOMContentLoaded", () => {
     updateInterface();
 
     if (playersAbleToAct().length <= 1) {
-      const solePlayer = playersAbleToAct()[0];
-
-      if (
-        !solePlayer ||
-        solePlayer.bet >= currentBet
-      ) {
-        runoutBoard();
-        return;
-      }
-
-      currentPlayer = solePlayer.id;
+      runoutBoard();
+      return;
     }
 
     beginTurn();
@@ -1737,12 +1684,6 @@ document.addEventListener("DOMContentLoaded", () => {
         `${winner.name} levou o pote.`;
     }
 
-    if (winner.id === 0) {
-      recordHumanResult(true);
-    } else {
-      recordHumanResult(false);
-    }
-
     pot = 0;
 
     handRunning = false;
@@ -1759,8 +1700,7 @@ document.addEventListener("DOMContentLoaded", () => {
       scheduleNextHand();
     }
   }
-
-  // =========================================================
+     // =========================================================
   // AVALIAÇÃO DE MÃOS
   // =========================================================
 
@@ -1941,23 +1881,8 @@ document.addEventListener("DOMContentLoaded", () => {
     return best;
   }
 
-  // =========================================================
-  // NOMES DAS MÃOS
-  // =========================================================
-
   function handName(rank) {
-    if (!rank) return "Mão desconhecida";
-
-    const category = rank[0];
-    const highCard = rank[1];
-
-    // Um straight flush com Ás como carta mais alta
-    // é especificamente um Royal Flush.
-    if (category === 8 && highCard === 14) {
-      return "Royal Flush";
-    }
-
-    const names = [
+    return [
       "Carta alta",
       "Um par",
       "Dois pares",
@@ -1967,50 +1892,7 @@ document.addEventListener("DOMContentLoaded", () => {
       "Full house",
       "Quadra",
       "Straight flush"
-    ];
-
-    return names[category] || "Mão desconhecida";
-  }
-
-  // =========================================================
-  // AJUSTE DE APOSTA NÃO IGUALADA
-  // =========================================================
-
-  function returnUncalledExcess() {
-    const contributors = players
-      .filter(player => player.totalBet > 0)
-      .sort((a, b) => b.totalBet - a.totalBet);
-
-    if (contributors.length < 2) return;
-
-    const highest = contributors[0];
-    const secondHighest = contributors[1];
-
-    // O excesso de uma aposta all-in que ninguém conseguiu
-    // igualar deve voltar ao jogador que a colocou.
-    if (
-      highest.allIn &&
-      highest.totalBet > secondHighest.totalBet
-    ) {
-      const refund =
-        highest.totalBet - secondHighest.totalBet;
-
-      highest.totalBet -= refund;
-      highest.bet = Math.max(0, highest.bet - refund);
-      highest.stack += refund;
-      highest.allIn = false;
-
-      if (highest.lastAction === "ALL-IN") {
-        highest.lastAction = "SHOWDOWN";
-      }
-
-      pot = Math.max(0, pot - refund);
-
-      addMessage(
-        `${highest.name recebeu de volta ${money(refund)} fichas de uma aposta não igualada.`,
-        true
-      );
-    }
+    ][rank[0]];
   }
 
   // =========================================================
@@ -2029,9 +1911,7 @@ document.addEventListener("DOMContentLoaded", () => {
     ].sort((a, b) => a - b);
 
     const sidePots = [];
-
     let previousLevel = 0;
-    let unassignedAmount = 0;
 
     levels.forEach(level => {
       const contribution = level - previousLevel;
@@ -2048,57 +1928,26 @@ document.addEventListener("DOMContentLoaded", () => {
       );
 
       if (amount > 0) {
-        if (eligible.length > 0) {
-          sidePots.push({
-            amount: amount + unassignedAmount,
-            eligible
-          });
-
-          unassignedAmount = 0;
-
-        } else {
-          // Dinheiro colocado por jogadores que desistiram
-          // não desaparece: ele é incorporado ao próximo
-          // pote que tenha jogadores elegíveis.
-          unassignedAmount += amount;
-        }
+        sidePots.push({
+          amount,
+          eligible
+        });
       }
 
       previousLevel = level;
     });
 
-    // Em uma mão válida com showdown, deve existir ao menos
-    // um pote disputável pelos jogadores que continuam.
-    if (unassignedAmount > 0) {
-      if (sidePots.length > 0) {
-        sidePots[sidePots.length - 1].amount +=
-          unassignedAmount;
-      } else {
-        console.error(
-          "Não foi possível encontrar jogadores elegíveis para o pote.",
-          { unassignedAmount, contributors }
-        );
-      }
-    }
-
     return sidePots;
   }
 
   function distributePot(sidePot) {
-    const eligible = sidePot.eligible.filter(
-      player => !player.folded
-    );
+    let eligible = sidePot.eligible;
 
-    // Nunca atribui automaticamente um pote a todos os
-    // jogadores ativos quando não há elegíveis.
     if (!eligible.length) {
-      console.error(
-        "Pote sem jogadores elegíveis:",
-        sidePot
-      );
-
-      return [];
+      eligible = activePlayers();
     }
+
+    if (!eligible.length) return [];
 
     const bestRank = eligible.reduce(
       (best, player) =>
@@ -2165,15 +2014,13 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     if (!contenders.length) {
-      console.error("Showdown sem jogadores ativos.");
+      console.error(
+        "Showdown sem jogadores ativos."
+      );
 
       showdownInProgress = false;
       return;
     }
-
-    // Devolve eventuais fichas de uma aposta all-in
-    // que não encontrou correspondência.
-    returnUncalledExcess();
 
     contenders.forEach(player => {
       player.handRank = evaluateHand(
@@ -2198,95 +2045,20 @@ document.addEventListener("DOMContentLoaded", () => {
           sidePots
         }
       );
-
-      showdownInProgress = false;
-      handRunning = false;
-
-      if (elements.message) {
-        elements.message.textContent =
-          "Erro na distribuição do pote. A mão foi interrompida.";
-      }
-
-      if (elements.turnIndicator) {
-        elements.turnIndicator.textContent =
-          "Verifique o registro da partida.";
-      }
-
-      return;
     }
 
-    // Calcula os resultados antes de modificar os stacks.
-    const results = sidePots.map((sidePot, index) => {
-      const eligible = sidePot.eligible;
+    const results = [];
 
-      if (!eligible.length) {
-        return {
+    sidePots.forEach((sidePot, index) => {
+      const winners = distributePot(sidePot);
+
+      if (winners.length) {
+        results.push({
           index,
           amount: sidePot.amount,
-          winners: []
-        };
+          winners
+        });
       }
-
-      const bestRank = eligible.reduce(
-        (best, player) =>
-          !best ||
-          compareRanks(player.handRank, best) > 0
-            ? player.handRank
-            : best,
-        null
-      );
-
-      const winners = eligible.filter(player =>
-        compareRanks(
-          player.handRank,
-          bestRank
-        ) === 0
-      );
-
-      return {
-        index,
-        amount: sidePot.amount,
-        winners
-      };
-    });
-
-    const invalidResult = results.some(
-      result => result.winners.length === 0
-    );
-
-    if (invalidResult) {
-      console.error(
-        "Foi encontrado um pote sem vencedor elegível.",
-        results
-      );
-
-      showdownInProgress = false;
-
-      if (elements.message) {
-        elements.message.textContent =
-          "Erro ao determinar o vencedor do pote.";
-      }
-
-      return;
-    }
-
-    // Distribui cada pote entre os vencedores correspondentes.
-    results.forEach(result => {
-      const prize = Math.floor(
-        result.amount / result.winners.length
-      );
-
-      let remainder =
-        result.amount - prize * result.winners.length;
-
-      result.winners.forEach(winner => {
-        winner.stack += prize;
-
-        if (remainder > 0) {
-          winner.stack++;
-          remainder--;
-        }
-      });
     });
 
     const winnerNames = [
@@ -2306,13 +2078,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const winningHand = handName(
       description.handRank
     );
-
-    const humanWon = results.some(
-      result =>
-        result.winners.some(winner => winner.id === 0)
-    );
-
-    recordHumanResult(humanWon);
 
     if (elements.message) {
       elements.message.textContent =
