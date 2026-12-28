@@ -1,9 +1,22 @@
+
 /* =========================================================
    ROYAL FLUSH — LOBBY ENGINE
    Vanilla JavaScript
+   Firebase Authentication + Cloud Firestore
 ========================================================= */
 
-document.addEventListener("DOMContentLoaded", () => {
+import { auth } from "./firebase/firebaseConfig.js";
+
+import {
+  onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+
+import {
+  getPlayerProfile
+} from "./firebase/profile.js";
+
+
+document.addEventListener("DOMContentLoaded", async () => {
 
   /* =======================================================
      ELEMENTS
@@ -24,41 +37,27 @@ document.addEventListener("DOMContentLoaded", () => {
   const finishPrivateCreation = document.getElementById("finishPrivateCreation");
 
   const lobbyToast = document.getElementById("lobbyToast");
-
   const lobbyBalance = document.getElementById("lobbyBalance");
 
 
   /* =======================================================
-     PLAYER BALANCE
+     PLAYER BALANCE — FIREBASE
   ======================================================= */
 
-  // Saldo demonstrativo inicial.
-  // Posteriormente será substituído pelo saldo do perfil Firebase.
-
-  const DEFAULT_BALANCE = 24580;
-
-  let playerBalance = DEFAULT_BALANCE;
-
-  try {
-    const savedBalance = localStorage.getItem("poker_demo_chips");
-
-    if (savedBalance !== null) {
-      const parsedBalance = Number(savedBalance);
-
-      if (Number.isFinite(parsedBalance) && parsedBalance >= 0) {
-        playerBalance = parsedBalance;
-      }
-    }
-  } catch (error) {
-    console.warn("Não foi possível consultar o saldo local.", error);
-  }
+  let playerBalance = 0;
+  let balanceReady = false;
+  let playerProfile = null;
 
   function formatChips(value) {
-    return Math.floor(value).toLocaleString("pt-BR");
+    return Math.floor(Number(value) || 0).toLocaleString("pt-BR");
   }
 
   function updateBalanceDisplay() {
-    lobbyBalance.textContent = formatChips(playerBalance);
+    if (!lobbyBalance) return;
+
+    lobbyBalance.textContent = balanceReady
+      ? formatChips(playerBalance)
+      : "Carregando...";
   }
 
   updateBalanceDisplay();
@@ -71,6 +70,8 @@ document.addEventListener("DOMContentLoaded", () => {
   let toastTimeout;
 
   function showToast(message) {
+
+    if (!lobbyToast) return;
 
     lobbyToast.textContent = message;
     lobbyToast.classList.add("show");
@@ -85,36 +86,179 @@ document.addEventListener("DOMContentLoaded", () => {
 
 
   /* =======================================================
+     AUTHENTICATION
+  ======================================================= */
+
+  function waitForAuthentication() {
+
+    return new Promise((resolve, reject) => {
+
+      const unsubscribe = onAuthStateChanged(
+        auth,
+        user => {
+
+          unsubscribe();
+
+          if (!user) {
+            window.location.href = "login.html";
+            reject(new Error("Usuário não autenticado."));
+            return;
+          }
+
+          resolve(user);
+
+        },
+        error => {
+          unsubscribe();
+          reject(error);
+        }
+      );
+
+    });
+
+  }
+
+
+  /* =======================================================
+     LOAD FIREBASE PROFILE
+  ======================================================= */
+
+  async function loadPlayerBalance() {
+
+    try {
+
+      await waitForAuthentication();
+
+      playerProfile = await getPlayerProfile();
+
+      playerBalance = Math.max(
+        0,
+        Math.floor(Number(playerProfile.chips ?? 0))
+      );
+
+      balanceReady = true;
+
+      updateBalanceDisplay();
+
+      /*
+        Se houver uma sessão ativa, recuperamos a mesa.
+        Isso evita um segundo desconto de buy-in após
+        atualização da página ou interrupção do navegador.
+      */
+
+      const activeSession = playerProfile.activeTableSession;
+
+      if (activeSession?.sessionId) {
+
+        showToast("Recuperando sua mesa...");
+
+        const params = new URLSearchParams({
+          room: activeSession.room,
+          roomName: activeSession.roomName,
+          buyin: String(activeSession.buyin)
+        });
+
+        window.location.href = `index.html?${params.toString()}`;
+
+        return;
+
+      }
+
+      console.info(
+        "Royal Flush: saldo carregado do Firestore.",
+        playerBalance
+      );
+
+    } catch (error) {
+
+      console.error("Erro ao carregar perfil:", error);
+
+      balanceReady = false;
+
+      updateBalanceDisplay();
+
+      showToast(
+        "Não foi possível carregar seu saldo. Atualize a página."
+      );
+
+    }
+
+  }
+
+
+  /* =======================================================
+     VALIDATE BUY-IN
+  ======================================================= */
+
+  function canEnterTable(buyin) {
+
+    if (!balanceReady) {
+
+      showToast("Aguarde o carregamento do seu saldo.");
+
+      return false;
+
+    }
+
+    if (!Number.isFinite(buyin) || buyin <= 0) {
+
+      showToast("Valor de entrada inválido.");
+
+      return false;
+
+    }
+
+    if (playerBalance < buyin) {
+
+      showToast("Saldo insuficiente para entrar nesta sala.");
+
+      return false;
+
+    }
+
+    return true;
+
+  }
+
+
+  /* =======================================================
      MODAL CONTROL
   ======================================================= */
 
   function openModal() {
 
+    if (!privateModal) return;
+
+    if (!balanceReady) {
+      showToast("Aguarde o carregamento do seu saldo.");
+      return;
+    }
+
     privateModal.classList.add("active");
     document.body.style.overflow = "hidden";
 
-    privateFormView.classList.remove("hidden");
-    inviteView.classList.add("hidden");
+    privateFormView?.classList.remove("hidden");
+    inviteView?.classList.add("hidden");
 
-    privateTableForm.reset();
+    privateTableForm?.reset();
 
   }
 
 
   function closeModal() {
 
-    privateModal.classList.remove("active");
+    privateModal?.classList.remove("active");
     document.body.style.overflow = "";
 
   }
 
 
-  openPrivateModal.addEventListener("click", openModal);
+  openPrivateModal?.addEventListener("click", openModal);
 
-  closePrivateModal.addEventListener("click", closeModal);
+  closePrivateModal?.addEventListener("click", closeModal);
 
 
-  privateModal.addEventListener("click", (event) => {
+  privateModal?.addEventListener("click", event => {
 
     if (event.target === privateModal) {
       closeModal();
@@ -123,9 +267,12 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
 
-  document.addEventListener("keydown", (event) => {
+  document.addEventListener("keydown", event => {
 
-    if (event.key === "Escape" && privateModal.classList.contains("active")) {
+    if (
+      event.key === "Escape" &&
+      privateModal?.classList.contains("active")
+    ) {
       closeModal();
     }
 
@@ -138,36 +285,38 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const roomButtons = document.querySelectorAll("[data-room]");
 
-  roomButtons.forEach((button) => {
+  roomButtons.forEach(button => {
 
     button.addEventListener("click", () => {
 
       const room = button.dataset.room;
       const roomName = button.dataset.name;
-      const buyin = Number(button.dataset.buyin);
+      const buyin = Math.floor(Number(button.dataset.buyin));
 
       if (!room || !roomName || !Number.isFinite(buyin)) {
+
         showToast("Não foi possível identificar esta sala.");
+
         return;
+
       }
 
-      if (playerBalance < buyin) {
-
-        showToast("Saldo insuficiente para entrar nesta sala.");
+      if (!canEnterTable(buyin)) {
         return;
-
       }
 
       /*
-        A mesa atual continua em index.html.
+        O lobby não desconta o buy-in.
 
-        Os parâmetros permitem que a página da mesa
-        identifique a sala selecionada futuramente.
+        A operação será feita pelo beginTableSession()
+        no motor do jogo, através de uma transação Firebase.
+
+        Isso evita descontos duplicados.
       */
 
       const params = new URLSearchParams({
-        room: room,
-        roomName: roomName,
+        room,
+        roomName,
         buyin: String(buyin)
       });
 
@@ -209,27 +358,26 @@ document.addEventListener("DOMContentLoaded", () => {
 
   let currentPrivateTable = null;
 
-  privateTableForm.addEventListener("submit", (event) => {
+  privateTableForm?.addEventListener("submit", event => {
 
     event.preventDefault();
 
     const tableName = document
       .getElementById("privateTableName")
-      .value
-      .trim();
+      ?.value.trim();
 
-    const buyin = Number(
-      document.getElementById("privateBuyin").value
-    );
+    const buyin = Math.floor(Number(
+      document.getElementById("privateBuyin")?.value
+    ));
 
     const password = document
       .getElementById("privatePassword")
-      .value
-      .trim();
+      ?.value.trim();
 
     if (!tableName) {
 
       showToast("Informe um nome para sua mesa.");
+
       return;
 
     }
@@ -237,35 +385,33 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!Number.isFinite(buyin) || buyin <= 0) {
 
       showToast("Selecione um valor de entrada válido.");
+
       return;
 
     }
 
-    if (playerBalance < buyin) {
-
-      showToast("Você não possui fichas suficientes.");
+    if (!canEnterTable(buyin)) {
       return;
-
     }
 
     const inviteCode = generateInviteCode();
 
     currentPrivateTable = {
       name: tableName,
-      buyin: buyin,
-      inviteCode: inviteCode,
-      hasPassword: password.length > 0,
+      buyin,
+      inviteCode,
+      hasPassword: Boolean(password),
       createdAt: new Date().toISOString()
     };
 
 
     /*
-      Nesta versão, os dados ficam somente no navegador
-      que criou a mesa.
+      Nesta versão, a mesa privada continua local.
 
-      Não armazenamos a senha em texto aberto.
-      A integração Firebase será responsável por permitir
-      que outros jogadores encontrem a mesma mesa.
+      O código de convite ainda não representa uma sala
+      compartilhada entre diferentes jogadores.
+
+      A senha não é armazenada em texto aberto.
     */
 
     try {
@@ -277,21 +423,32 @@ document.addEventListener("DOMContentLoaded", () => {
 
     } catch (error) {
 
-      console.warn("Não foi possível salvar a mesa localmente.", error);
+      console.warn(
+        "Não foi possível salvar a mesa localmente.",
+        error
+      );
 
     }
 
 
-    generatedInviteCode.textContent = inviteCode;
+    if (generatedInviteCode) {
+      generatedInviteCode.textContent = inviteCode;
+    }
 
-    document.getElementById("inviteTableName").textContent = tableName;
+    const inviteName = document.getElementById("inviteTableName");
 
-    document.getElementById("inviteTableBuyin").textContent =
-      `${formatChips(buyin)} fichas`;
+    if (inviteName) {
+      inviteName.textContent = tableName;
+    }
 
+    const inviteBuyin = document.getElementById("inviteTableBuyin");
 
-    privateFormView.classList.add("hidden");
-    inviteView.classList.remove("hidden");
+    if (inviteBuyin) {
+      inviteBuyin.textContent = `${formatChips(buyin)} fichas`;
+    }
+
+    privateFormView?.classList.add("hidden");
+    inviteView?.classList.remove("hidden");
 
   });
 
@@ -300,11 +457,14 @@ document.addEventListener("DOMContentLoaded", () => {
      COPY INVITE CODE
   ======================================================= */
 
-  copyInviteCode.addEventListener("click", async () => {
+  copyInviteCode?.addEventListener("click", async () => {
 
     if (!currentPrivateTable) {
+
       showToast("Nenhum convite disponível.");
+
       return;
+
     }
 
     try {
@@ -317,8 +477,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
     } catch (error) {
 
-      // Alternativa para navegadores sem Clipboard API.
-
       const temporaryInput = document.createElement("textarea");
 
       temporaryInput.value = currentPrivateTable.inviteCode;
@@ -330,6 +488,7 @@ document.addEventListener("DOMContentLoaded", () => {
       try {
 
         document.execCommand("copy");
+
         showToast("Código copiado com sucesso!");
 
       } catch (copyError) {
@@ -349,18 +508,22 @@ document.addEventListener("DOMContentLoaded", () => {
      FINISH PRIVATE TABLE CREATION
   ======================================================= */
 
-  finishPrivateCreation.addEventListener("click", () => {
+  finishPrivateCreation?.addEventListener("click", () => {
 
     if (!currentPrivateTable) {
+
       showToast("Não foi possível concluir a criação.");
+
+      return;
+
+    }
+
+    if (!canEnterTable(currentPrivateTable.buyin)) {
       return;
     }
 
     /*
-      Encaminha para a mesa atual com os dados da sala.
-
-      A criação e o acesso compartilhado da mesa privada
-      serão conectados ao Firebase na próxima etapa.
+      O desconto real acontecerá na mesa, pelo Firebase.
     */
 
     const params = new URLSearchParams({
@@ -375,13 +538,22 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
 
+  /* =======================================================
+     INITIALIZATION
+  ======================================================= */
+
+  await loadPlayerBalance();
+
 });
+
 
 /* =========================================================
    ROYAL FLUSH — PLAYER PROFILE
+   Estatísticas locais do jogador
 ========================================================= */
 
 (() => {
+
   "use strict";
 
   const STORAGE_KEY = "royalFlush_profileStats";
@@ -399,38 +571,81 @@ document.addEventListener("DOMContentLoaded", () => {
     currentWinStreak: 0
   };
 
+
+  /* =======================================================
+     STORAGE
+  ======================================================= */
+
   function loadStats() {
+
     try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+
+      const saved = JSON.parse(
+        localStorage.getItem(STORAGE_KEY)
+      );
 
       return {
         ...defaultStats,
         ...(saved && typeof saved === "object" ? saved : {})
       };
+
     } catch {
+
       return { ...defaultStats };
+
     }
+
   }
 
+
   function saveStats(stats) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(stats));
+
+    try {
+
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify(stats)
+      );
+
+    } catch (error) {
+
+      console.warn(
+        "Não foi possível salvar as estatísticas.",
+        error
+      );
+
+    }
+
   }
+
 
   let stats = loadStats();
 
+
+  /* =======================================================
+     STATISTICS
+  ======================================================= */
+
   function formatNumber(value) {
+
     return Number(value || 0).toLocaleString("pt-BR");
+
   }
 
+
   function getWinRate() {
+
     if (!stats.handsPlayed) return 0;
 
     return Math.round(
       (stats.handsWon / stats.handsPlayed) * 100
     );
+
   }
 
+
   function getAchievements() {
+
     return [
       {
         icon: "🏆",
@@ -463,12 +678,22 @@ document.addEventListener("DOMContentLoaded", () => {
         unlocked: stats.handsWon >= 50
       }
     ];
+
   }
 
+
+  /* =======================================================
+     PROFILE BUTTON
+  ======================================================= */
+
   function createProfileButton() {
+
     const headerRight = document.querySelector(".header-right");
 
-    if (!headerRight || document.getElementById("profileOpenButton")) {
+    if (
+      !headerRight ||
+      document.getElementById("profileOpenButton")
+    ) {
       return;
     }
 
@@ -477,6 +702,7 @@ document.addEventListener("DOMContentLoaded", () => {
     button.id = "profileOpenButton";
     button.className = "profile-open-button";
     button.type = "button";
+
     button.innerHTML = `
       <span class="profile-avatar">♠</span>
       <span>Meu Perfil</span>
@@ -487,14 +713,27 @@ document.addEventListener("DOMContentLoaded", () => {
     const balanceBox = headerRight.querySelector(".balance-box");
 
     if (balanceBox) {
+
       balanceBox.insertAdjacentElement("afterend", button);
+
     } else {
+
       headerRight.appendChild(button);
+
     }
+
   }
 
+
+  /* =======================================================
+     PROFILE MODAL
+  ======================================================= */
+
   function createProfileModal() {
-    if (document.getElementById("playerProfileModal")) return;
+
+    if (document.getElementById("playerProfileModal")) {
+      return;
+    }
 
     const modal = document.createElement("div");
 
@@ -586,15 +825,28 @@ document.addEventListener("DOMContentLoaded", () => {
     document.body.appendChild(modal);
 
     modal.addEventListener("click", event => {
-      if (event.target === modal) closeProfile();
+
+      if (event.target === modal) {
+        closeProfile();
+      }
+
     });
 
     document.getElementById("closePlayerProfile")
       .addEventListener("click", closeProfile);
+
   }
 
+
+  /* =======================================================
+     RENDER ACHIEVEMENTS
+  ======================================================= */
+
   function renderAchievements() {
+
     const container = document.getElementById("profileAchievements");
+
+    if (!container) return;
 
     container.innerHTML = getAchievements().map(achievement => `
       <div class="profile-achievement ${achievement.unlocked ? "unlocked" : ""}">
@@ -605,74 +857,116 @@ document.addEventListener("DOMContentLoaded", () => {
         </div>
       </div>
     `).join("");
+
   }
+
+
+  /* =======================================================
+     RENDER PROFILE
+  ======================================================= */
 
   function renderProfile() {
+
     stats = loadStats();
 
-    document.getElementById("profilePlayerName").textContent =
-      stats.playerName;
+    const setText = (id, value) => {
 
-    document.getElementById("profilePlayerId").textContent =
-      `ID: ${stats.playerId}`;
+      const element = document.getElementById(id);
 
-    document.getElementById("profileWinRate").textContent =
-      `${getWinRate()}%`;
+      if (element) {
+        element.textContent = value;
+      }
 
-    document.getElementById("profileHandsPlayed").textContent =
-      formatNumber(stats.handsPlayed);
+    };
 
-    document.getElementById("profileHandsWon").textContent =
-      formatNumber(stats.handsWon);
+    setText("profilePlayerName", stats.playerName);
+    setText("profilePlayerId", `ID: ${stats.playerId}`);
+    setText("profileWinRate", `${getWinRate()}%`);
 
-    document.getElementById("profileHandsLost").textContent =
-      formatNumber(stats.handsLost);
+    setText(
+      "profileHandsPlayed",
+      formatNumber(stats.handsPlayed)
+    );
 
-    document.getElementById("profileBestPot").textContent =
-      `${formatNumber(stats.bestPot)} fichas`;
+    setText(
+      "profileHandsWon",
+      formatNumber(stats.handsWon)
+    );
 
-    document.getElementById("profileBestStreak").textContent =
-      `${formatNumber(stats.bestWinStreak)} vitórias`;
+    setText(
+      "profileHandsLost",
+      formatNumber(stats.handsLost)
+    );
 
-    document.getElementById("profileBestHand").textContent =
-      stats.bestHand;
+    setText(
+      "profileBestPot",
+      `${formatNumber(stats.bestPot)} fichas`
+    );
+
+    setText(
+      "profileBestStreak",
+      `${formatNumber(stats.bestWinStreak)} vitórias`
+    );
+
+    setText("profileBestHand", stats.bestHand);
 
     renderAchievements();
+
   }
 
+
+  /* =======================================================
+     OPEN / CLOSE PROFILE
+  ======================================================= */
+
   function openProfile() {
+
     createProfileModal();
     renderProfile();
 
     document.getElementById("playerProfileModal")
-      .classList.add("active");
+      ?.classList.add("active");
 
     document.body.style.overflow = "hidden";
+
   }
 
+
   function closeProfile() {
+
     const modal = document.getElementById("playerProfileModal");
 
     if (!modal) return;
 
     modal.classList.remove("active");
     document.body.style.overflow = "";
+
   }
 
-  // API para o motor do poker atualizar as estatísticas.
-  // Será utilizada na integração com game.js.
+
+  /* =======================================================
+     PUBLIC PROFILE API
+  ======================================================= */
+
   window.RoyalFlushProfile = {
+
     getStats: loadStats,
 
     recordHand(result) {
-      if (!result || !["win", "loss"].includes(result.result)) {
+
+      if (
+        !result ||
+        !["win", "loss"].includes(result.result)
+      ) {
         return;
       }
 
       stats = loadStats();
+
       stats.handsPlayed++;
 
       if (result.result === "win") {
+
         stats.handsWon++;
         stats.currentWinStreak++;
 
@@ -686,6 +980,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         if (result.handRank) {
+
           const handOrder = [
             "High Card",
             "One Pair",
@@ -708,39 +1003,70 @@ document.addEventListener("DOMContentLoaded", () => {
           ) {
             stats.bestHand = result.handRank;
           }
+
         }
+
       } else {
+
         stats.handsLost++;
         stats.currentWinStreak = 0;
+
       }
 
       saveStats(stats);
+
     },
 
+
     updatePlayer(name, id) {
+
       stats = loadStats();
 
       if (name) stats.playerName = name;
       if (id) stats.playerId = id;
 
       saveStats(stats);
+
     },
 
+
     refresh() {
-      if (document.getElementById("playerProfileModal")?.classList.contains("active")) {
+
+      if (
+        document.getElementById("playerProfileModal")
+          ?.classList.contains("active")
+      ) {
         renderProfile();
       }
+
     }
+
   };
 
+
+  /* =======================================================
+     INITIALIZATION
+  ======================================================= */
+
   function initializeProfile() {
+
     createProfileButton();
     createProfileModal();
+
   }
 
+
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initializeProfile);
+
+    document.addEventListener(
+      "DOMContentLoaded",
+      initializeProfile
+    );
+
   } else {
+
     initializeProfile();
+
   }
+
 })();
