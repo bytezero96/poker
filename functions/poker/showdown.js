@@ -3,6 +3,7 @@
    ROYAL FLUSH — SHOWDOWN
    Avaliação das mãos e distribuição dos potes
    Texas Hold'em
+   Executado exclusivamente no servidor
 ========================================================= */
 
 const {
@@ -144,8 +145,10 @@ function evaluateShowdown(players, communityCards) {
   }
 
   const contenders = players.filter(player => {
-    return player.folded !== true &&
-      player.sittingOut !== true;
+    return (
+      player.folded !== true &&
+      player.sittingOut !== true
+    );
   });
 
   if (contenders.length === 0) {
@@ -181,11 +184,15 @@ function evaluateShowdown(players, communityCards) {
    05. ORDENAR ASSENTOS PARA FICHAS ÍMPARES
 ========================================================= */
 
-// No Texas Hold'em, a ficha ímpar vai para
-// o primeiro vencedor à esquerda do dealer.
+// A ficha ímpar vai para o primeiro vencedor
+// no sentido horário, à esquerda do dealer.
 
 function getSeatOrder(players, dealerSeat) {
-  if (!Number.isSafeInteger(dealerSeat)) {
+  if (
+    !Number.isInteger(dealerSeat) ||
+    dealerSeat < 0 ||
+    dealerSeat > 5
+  ) {
     throw new Error("Posição do dealer inválida.");
   }
 
@@ -237,8 +244,16 @@ function getContributions(betting) {
       );
     }
 
-    contributions[uid] =
+    const contribution =
       totalContribution + currentBet;
+
+    if (!Number.isSafeInteger(contribution)) {
+      throw new Error(
+        `Contribuição excede o limite seguro para ${uid}.`
+      );
+    }
+
+    contributions[uid] = contribution;
   }
 
   return contributions;
@@ -310,9 +325,21 @@ function distributeAllPots(
 
     for (const [uid, amount] of Object.entries(result.payouts)) {
       payouts[uid] = (payouts[uid] || 0) + amount;
+
+      if (!Number.isSafeInteger(payouts[uid])) {
+        throw new Error(
+          "Valor de pagamento excede o limite seguro."
+        );
+      }
     }
 
     totalDistributed += result.amount;
+
+    if (!Number.isSafeInteger(totalDistributed)) {
+      throw new Error(
+        "Valor distribuído excede o limite seguro."
+      );
+    }
 
     return result;
   });
@@ -321,6 +348,10 @@ function distributeAllPots(
     (total, pot) => total + pot.amount,
     0
   );
+
+  if (!Number.isSafeInteger(totalPots)) {
+    throw new Error("Valor total dos potes inválido.");
+  }
 
   if (totalDistributed !== totalPots) {
     throw new Error(
@@ -348,86 +379,42 @@ function distributeAllPots(
 
 
 /* =========================================================
-   09. RESOLVER SHOWDOWN COMPLETO
+   09. PREPARAR ESTADO FINANCEIRO FINAL
 ========================================================= */
 
-function resolveShowdown(gameState) {
-  validateGameState(gameState);
-
-  if (gameState.street !== "showdown") {
-    throw new Error(
-      "A partida ainda não chegou ao showdown."
-    );
-  }
-
-  if (gameState.bettingComplete !== true) {
-    throw new Error(
-      "A rodada de apostas ainda não foi encerrada."
-    );
-  }
-
-  // Avalia todas as mãos ainda elegíveis.
-  const showdown = evaluateShowdown(
-    gameState.players,
-    gameState.communityCards
-  );
-
-  // Calcula o valor efetivamente contribuído
-  // por cada jogador, incluindo eventuais apostas.
-  const contributions = getContributions(
-    gameState.betting
-  );
-
-  const totalPot = Object.values(contributions).reduce(
-    (total, amount) => total + amount,
-    0
-  );
-
-  if (totalPot !== gameState.betting.pot) {
-    throw new Error(
-      "O pote registrado não corresponde às contribuições."
-    );
-  }
-
-  // Identifica jogadores que desistiram.
-  const foldedPlayers = gameState.players
-    .filter(player => {
-      return player.folded === true ||
-        player.sittingOut === true;
-    })
-    .map(player => player.uid);
-
-  // Calcula pote principal e potes paralelos.
-  const pots = calculateSidePots(
-    contributions,
-    foldedPlayers
-  );
-
-  // Define a ordem para distribuição de fichas ímpares.
-  const seatOrder = getSeatOrder(
-    gameState.players,
-    gameState.dealerSeat
-  );
-
-  // Cada pote é avaliado separadamente.
-  const distribution = distributeAllPots(
-    pots,
-    showdown.evaluatedPlayers,
-    seatOrder
-  );
-
-  // Cria uma cópia do estado financeiro.
+function createFinishedGameState(
+  gameState,
+  payouts,
+  result
+) {
   const updatedBettingPlayers = {};
 
   for (const [uid, player] of Object.entries(
     gameState.betting.players
   )) {
-    const payout = distribution.payouts[uid] || 0;
+    const payout = payouts[uid] || 0;
+
+    if (
+      !Number.isSafeInteger(payout) ||
+      payout < 0
+    ) {
+      throw new Error(
+        `Pagamento inválido para ${uid}.`
+      );
+    }
+
+    const chips = player.chips + payout;
+
+    if (!Number.isSafeInteger(chips)) {
+      throw new Error(
+        `Saldo final inválido para ${uid}.`
+      );
+    }
 
     updatedBettingPlayers[uid] = {
       ...player,
 
-      chips: player.chips + payout,
+      chips,
 
       bet: 0,
 
@@ -439,9 +426,11 @@ function resolveShowdown(gameState) {
     };
   }
 
-  // Atualiza o estado financeiro oficial.
   const updatedGameState = {
     ...gameState,
+
+    status: "finished",
+    street: "finished",
 
     betting: {
       ...gameState.betting,
@@ -467,14 +456,196 @@ function resolveShowdown(gameState) {
 
     bettingComplete: true,
 
-    street: "finished"
+    result
   };
 
-  // Sincroniza os saldos dos jogadores.
   syncFinancialState(updatedGameState);
 
-  // Resultado final da mão.
-  updatedGameState.result = {
+  validateGameState(updatedGameState);
+
+  return updatedGameState;
+}
+
+
+/* =========================================================
+   10. RESOLVER VITÓRIA POR DESISTÊNCIA
+========================================================= */
+
+function resolveUncontestedPot(gameState, winner) {
+  if (!winner) {
+    throw new Error("Vencedor da mão não identificado.");
+  }
+
+  const contributions = getContributions(
+    gameState.betting
+  );
+
+  const totalPot = Object.values(contributions).reduce(
+    (total, amount) => total + amount,
+    0
+  );
+
+  if (!Number.isSafeInteger(totalPot)) {
+    throw new Error("Valor do pote inválido.");
+  }
+
+  if (totalPot !== gameState.betting.pot) {
+    throw new Error(
+      "O pote registrado não corresponde às contribuições."
+    );
+  }
+
+  /*
+   * Quando só existe um jogador elegível,
+   * todo o pote pertence a ele.
+   *
+   * Não é necessário avaliar cartas nem
+   * exigir cinco cartas comunitárias.
+   */
+
+  const payouts = {
+    [winner.uid]: totalPot
+  };
+
+  const result = {
+    type: "uncontested",
+
+    winners: [winner.uid],
+
+    winningHand: null,
+
+    evaluatedPlayers: [],
+
+    pots: [
+      {
+        id: "uncontested",
+        amount: totalPot,
+        winners: [winner.uid],
+        payouts: {
+          [winner.uid]: totalPot
+        }
+      }
+    ],
+
+    payouts,
+
+    totalPot,
+
+    totalDistributed: totalPot
+  };
+
+  return createFinishedGameState(
+    gameState,
+    payouts,
+    result
+  );
+}
+
+
+/* =========================================================
+   11. RESOLVER SHOWDOWN COMPLETO
+========================================================= */
+
+function resolveShowdown(gameState) {
+  validateGameState(gameState);
+
+  if (gameState.street !== "showdown") {
+    throw new Error(
+      "A partida ainda não chegou ao showdown."
+    );
+  }
+
+  if (gameState.bettingComplete !== true) {
+    throw new Error(
+      "A rodada de apostas ainda não foi encerrada."
+    );
+  }
+
+  const contenders = gameState.players.filter(player => {
+    return (
+      player.folded !== true &&
+      player.sittingOut !== true
+    );
+  });
+
+  if (contenders.length === 0) {
+    throw new Error(
+      "Nenhum jogador permanece elegível para receber o pote."
+    );
+  }
+
+  /*
+   * Vitória por desistência.
+   * Funciona inclusive no pré-flop.
+   */
+
+  if (contenders.length === 1) {
+    return resolveUncontestedPot(
+      gameState,
+      contenders[0]
+    );
+  }
+
+  /*
+   * Showdown normal exige cinco cartas comunitárias.
+   */
+
+  const showdown = evaluateShowdown(
+    gameState.players,
+    gameState.communityCards
+  );
+
+  const contributions = getContributions(
+    gameState.betting
+  );
+
+  const totalPot = Object.values(contributions).reduce(
+    (total, amount) => total + amount,
+    0
+  );
+
+  if (!Number.isSafeInteger(totalPot)) {
+    throw new Error("Valor total do pote inválido.");
+  }
+
+  if (totalPot !== gameState.betting.pot) {
+    throw new Error(
+      "O pote registrado não corresponde às contribuições."
+    );
+  }
+
+  const foldedPlayers = gameState.players
+    .filter(player => {
+      return (
+        player.folded === true ||
+        player.sittingOut === true
+      );
+    })
+    .map(player => player.uid);
+
+  const pots = calculateSidePots(
+    contributions,
+    foldedPlayers
+  );
+
+  const seatOrder = getSeatOrder(
+    gameState.players,
+    gameState.dealerSeat
+  );
+
+  const distribution = distributeAllPots(
+    pots,
+    showdown.evaluatedPlayers,
+    seatOrder
+  );
+
+  if (distribution.totalDistributed !== totalPot) {
+    throw new Error(
+      "Nem todo o valor do pote foi distribuído."
+    );
+  }
+
+  const result = {
     type: "showdown",
 
     winners: showdown.winners,
@@ -492,14 +663,16 @@ function resolveShowdown(gameState) {
     totalDistributed: distribution.totalDistributed
   };
 
-  validateGameState(updatedGameState);
-
-  return updatedGameState;
+  return createFinishedGameState(
+    gameState,
+    distribution.payouts,
+    result
+  );
 }
 
 
 /* =========================================================
-   10. EXPORTAÇÕES
+   12. EXPORTAÇÕES
 ========================================================= */
 
 module.exports = {
@@ -515,5 +688,6 @@ module.exports = {
   evaluateSidePot,
   distributeAllPots,
 
+  resolveUncontestedPot,
   resolveShowdown
 };
