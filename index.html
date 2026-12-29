@@ -22,106 +22,33 @@
 
 <body>
 
-  <!-- HEADER PRINCIPAL -->
+  <!-- HEADER -->
   <header class="topbar">
 
-    <div class="topbar-main">
+    <div class="brand">
+      <span class="brand-icon">♠</span>
 
-      <!-- BRAND -->
-      <a class="brand" href="lobby.html" aria-label="Royal Flush Poker - Lobby">
-
-        <span class="brand-icon">♠</span>
-
-        <span class="brand-name">
-          ROYAL FLUSH
-          <small>POKER</small>
-        </span>
-
-      </a>
-
-
-      <!-- NAVEGAÇÃO -->
-      <nav class="main-navigation" aria-label="Navegação principal">
-
-        <a class="nav-link" href="lobby.html">
-          <span class="nav-icon">⌂</span>
-          <span>LOBBY</span>
-        </a>
-
-        <span class="nav-link nav-link-disabled">
-          TORNEIOS
-        </span>
-
-        <span class="nav-link nav-link-active">
-          MESAS
-        </span>
-
-        <span class="nav-link nav-link-disabled">
-          CLUBES
-        </span>
-
-        <span class="nav-link nav-link-disabled">
-          PROMOÇÕES
-        </span>
-
-        <span class="nav-link nav-link-disabled">
-          CAIXA
-        </span>
-
-        <span class="nav-link nav-link-disabled">
-          SUPORTE
-        </span>
-
-      </nav>
-
-
-      <!-- AÇÕES DO USUÁRIO -->
-      <div class="topbar-right">
-
-        <div class="balance">
-
-          <span class="balance-icon">◈</span>
-
-          <span id="headerBalance">—</span>
-
-        </div>
-
-        <!-- O botão de perfil será inserido pelo profile-ui.js -->
-
-      </div>
-
+      <span>
+        ROYAL FLUSH
+        <small>POKER</small>
+      </span>
     </div>
 
+    <div class="topbar-actions">
+      <a class="lobby-button" href="lobby.html" aria-label="Voltar ao lobby">
+        <span>⌂</span>
+        <span>Lobby</span>
+      </a>
+    </div>
 
-    <!-- BARRA DE INFORMAÇÕES -->
-    <div class="topbar-sub">
+    <div class="topbar-right">
 
-      <div class="table-quick-info">
+      <span class="balance">
+        <span class="balance-icon">◈</span>
+        <span id="headerBalance">—</span>
+      </span>
 
-        <span>TEXAS HOLD'EM</span>
-        <i>•</i>
-        <span>NO-LIMIT</span>
-        <i>•</i>
-        <span>100 / 200</span>
-        <i>•</i>
-        <span>6 LUGARES</span>
-
-      </div>
-
-      <div class="topbar-status">
-
-        <span class="table-status-label">
-          MESA PRIVADA
-        </span>
-
-        <span class="topbar-divider"></span>
-
-        <span>
-          MÃO ATUAL:
-          <strong id="headerHandNumber">1</strong>
-        </span>
-
-      </div>
+      <!-- O botão de perfil será inserido pelo profile-ui.js -->
 
     </div>
 
