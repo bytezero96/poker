@@ -31,7 +31,7 @@ function validateContributions(contributions) {
   for (const [uid, amount] of entries) {
     if (
       typeof uid !== "string" ||
-      uid.trim().length === 0 ||
+      !uid.trim() ||
       !Number.isSafeInteger(amount) ||
       amount < 0
     ) {
@@ -49,7 +49,10 @@ function validateContributions(contributions) {
    02. VALIDAR JOGADORES DESISTENTES
 ========================================================= */
 
-function validateFoldedPlayers(foldedPlayers, contributions) {
+function validateFoldedPlayers(
+  foldedPlayers,
+  contributions
+) {
   if (!Array.isArray(foldedPlayers)) {
     throw new Error(
       "Lista de jogadores desistentes inválida."
@@ -86,7 +89,28 @@ function validateFoldedPlayers(foldedPlayers, contributions) {
 
 
 /* =========================================================
-   03. CALCULAR POTÊS PARALELOS
+   03. SOMAR CONTRIBUIÇÕES
+========================================================= */
+
+function sumContributions(contributions) {
+  let total = 0;
+
+  for (const amount of Object.values(contributions)) {
+    total += amount;
+
+    if (!Number.isSafeInteger(total)) {
+      throw new Error(
+        "Total de contribuições excede o limite seguro."
+      );
+    }
+  }
+
+  return total;
+}
+
+
+/* =========================================================
+   04. CALCULAR POTÊS PARALELOS
 ========================================================= */
 
 function calculateSidePots(
@@ -117,7 +141,6 @@ function calculateSidePots(
   ].sort((a, b) => a - b);
 
   const pots = [];
-
   const refunds = {};
 
   let previousLevel = 0;
@@ -133,69 +156,64 @@ function calculateSidePots(
     const amount =
       contributionPerPlayer * contributors.length;
 
-    if (!Number.isSafeInteger(amount)) {
+    if (
+      !Number.isSafeInteger(amount) ||
+      amount < 0
+    ) {
       throw new Error(
-        "Valor de pote excede o limite seguro."
+        "Valor de pote inválido."
       );
     }
 
-    /*
-     * No pote principal, todos os jogadores
-     * ainda ativos podem disputar, mesmo que
-     * tenham contribuído com zero fichas.
-     *
-     * Nos níveis seguintes, somente jogadores
-     * que alcançaram aquele nível podem disputar.
-     */
-
-    const eligiblePlayers = contributors.filter(
-      uid => !folded.has(uid)
-    );
-
     if (amount > 0) {
-      if (eligiblePlayers.length > 0) {
-        pots.push({
-          id: pots.length,
-          amount,
-          eligiblePlayers,
-          contributors,
-          level
-        });
+      /*
+       * Uma única pessoa contribuiu para este
+       * nível: a contribuição não foi coberta
+       * por nenhum adversário.
+       *
+       * Portanto, o valor retorna ao jogador.
+       */
+
+      if (contributors.length === 1) {
+        const uid = contributors[0];
+
+        refunds[uid] =
+          (refunds[uid] || 0) +
+          contributionPerPlayer;
+
+        if (!Number.isSafeInteger(refunds[uid])) {
+          throw new Error(
+            "Valor de devolução excede o limite seguro."
+          );
+        }
       } else {
-        /*
-         * Se apenas um jogador contribuiu para
-         * este nível, trata-se de uma aposta sem
-         * correspondência. O valor deve retornar
-         * ao próprio jogador, não ser entregue
-         * como prêmio aos demais.
-         */
+        const eligiblePlayers = contributors.filter(
+          uid => !folded.has(uid)
+        );
 
-        if (contributors.length === 1) {
-          const uid = contributors[0];
-
-          refunds[uid] =
-            (refunds[uid] || 0) +
-            contributionPerPlayer;
-
-          if (!Number.isSafeInteger(refunds[uid])) {
-            throw new Error(
-              "Valor de devolução excede o limite seguro."
-            );
-          }
+        if (eligiblePlayers.length > 0) {
+          pots.push({
+            id: pots.length,
+            amount,
+            eligiblePlayers,
+            contributors,
+            level
+          });
         } else {
           /*
-           * Se vários jogadores contribuíram
-           * igualmente para este nível, mas todos
-           * desistiram, o valor permanece no pote
-           * anterior, que será disputado pelos
-           * jogadores elegíveis daquele pote.
+           * Todos os jogadores que contribuíram
+           * para este nível desistiram.
+           *
+           * O valor continua pertencendo ao pote
+           * anterior, disputado pelos jogadores
+           * que ainda permanecem na mão.
            */
 
           const lastPot = pots[pots.length - 1];
 
           if (!lastPot) {
             throw new Error(
-              "Não existe pote anterior para receber esta contribuição."
+              "Não existe pote elegível para receber esta contribuição."
             );
           }
 
@@ -217,24 +235,51 @@ function calculateSidePots(
     previousLevel = level;
   }
 
+  const totalContributed =
+    sumContributions(contributions);
+
+  const totalPots = pots.reduce(
+    (total, pot) => total + pot.amount,
+    0
+  );
+
+  const totalRefunds = sumContributions(refunds);
+
+  if (
+    !Number.isSafeInteger(totalPots) ||
+    totalPots + totalRefunds !== totalContributed
+  ) {
+    throw new Error(
+      "Os potes e as devoluções não correspondem às contribuições."
+    );
+  }
+
   /*
-   * Metadados utilizados pelo showdown para
-   * conferir devoluções e valores distribuídos.
+   * Mantemos o retorno como array para preservar
+   * a compatibilidade com o showdown existente.
+   *
+   * Os metadados ficam disponíveis como propriedades
+   * não enumeráveis do array.
    */
 
-  Object.defineProperty(pots, "refunds", {
-    value: refunds,
-    enumerable: false,
-    writable: false
-  });
+  Object.defineProperties(pots, {
+    refunds: {
+      value: refunds,
+      enumerable: false,
+      writable: false
+    },
 
-  Object.defineProperty(pots, "totalContributed", {
-    value: Object.values(contributions).reduce(
-      (total, amount) => total + amount,
-      0
-    ),
-    enumerable: false,
-    writable: false
+    totalContributed: {
+      value: totalContributed,
+      enumerable: false,
+      writable: false
+    },
+
+    totalRefunds: {
+      value: totalRefunds,
+      enumerable: false,
+      writable: false
+    }
   });
 
   return pots;
@@ -242,7 +287,7 @@ function calculateSidePots(
 
 
 /* =========================================================
-   04. VALIDAR UM POTE
+   05. VALIDAR UM POTE
 ========================================================= */
 
 function validatePot(pot) {
@@ -271,7 +316,7 @@ function validatePot(pot) {
 
 
 /* =========================================================
-   05. DISTRIBUIR UM POTE
+   06. DISTRIBUIR UM POTE
 ========================================================= */
 
 function distributePot(
@@ -319,7 +364,7 @@ function distributePot(
 
   /*
    * Ordenar vencedores pela posição na mesa.
-   * A ordem é utilizada para distribuir fichas
+   * A ordem determina quem recebe as fichas
    * indivisíveis em caso de empate.
    */
 
@@ -374,13 +419,14 @@ function distributePot(
 
 
 /* =========================================================
-   06. EXPORTAÇÕES
+   07. EXPORTAÇÕES
 ========================================================= */
 
 module.exports = {
   validateContributions,
   validateFoldedPlayers,
   validatePot,
+  sumContributions,
 
   calculateSidePots,
   distributePot
