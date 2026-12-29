@@ -15,7 +15,7 @@ const ACTIONS = [
 
 
 /* =========================================================
-   01. VALIDAÇÕES
+   01. VALIDAÇÕES BÁSICAS
 ========================================================= */
 
 function validateAmount(value, label = "Valor") {
@@ -25,6 +25,7 @@ function validateAmount(value, label = "Valor") {
 
   return value;
 }
+
 
 function validatePlayer(player) {
   if (
@@ -41,8 +42,33 @@ function validatePlayer(player) {
     throw new Error("Estado financeiro do jogador inválido.");
   }
 
+  const flags = [
+    "folded",
+    "allIn",
+    "sittingOut",
+    "acted",
+    "canRaise"
+  ];
+
+  for (const flag of flags) {
+    if (typeof player[flag] !== "boolean") {
+      throw new Error(`Estado inválido: ${flag}.`);
+    }
+  }
+
+  if (player.allIn && player.chips !== 0) {
+    throw new Error(
+      "Jogador all-in não pode possuir fichas disponíveis."
+    );
+  }
+
   return true;
 }
+
+
+/* =========================================================
+   02. VALIDAR ESTADO FINANCEIRO
+========================================================= */
 
 function validateState(state) {
   if (
@@ -63,13 +89,36 @@ function validateState(state) {
     throw new Error("Aumento mínimo inválido.");
   }
 
+  if (typeof state.roundComplete !== "boolean") {
+    throw new Error("Estado de conclusão da rodada inválido.");
+  }
+
+  if (
+    state.currentTurnUid !== null &&
+    state.currentTurnUid !== undefined &&
+    typeof state.currentTurnUid !== "string"
+  ) {
+    throw new Error("Jogador atual inválido.");
+  }
+
+  const entries = Object.entries(state.players);
+
+  if (entries.length < 2 || entries.length > 6) {
+    throw new Error("Quantidade de jogadores inválida.");
+  }
+
   const uids = new Set();
 
-  for (const [uid, player] of Object.entries(state.players)) {
+  let calculatedPot = 0;
+  let highestBet = 0;
+
+  for (const [uid, player] of entries) {
     validatePlayer(player);
 
     if (uid !== player.uid) {
-      throw new Error("Identificador de jogador inconsistente.");
+      throw new Error(
+        "Identificador de jogador inconsistente."
+      );
     }
 
     if (uids.has(uid)) {
@@ -77,6 +126,34 @@ function validateState(state) {
     }
 
     uids.add(uid);
+
+    calculatedPot +=
+      player.bet + player.totalContribution;
+
+    if (!Number.isSafeInteger(calculatedPot)) {
+      throw new Error("Valor total do pote excede o limite seguro.");
+    }
+
+    highestBet = Math.max(highestBet, player.bet);
+  }
+
+  if (calculatedPot !== state.pot) {
+    throw new Error(
+      "O pote não corresponde às contribuições dos jogadores."
+    );
+  }
+
+  if (highestBet !== state.currentBet) {
+    throw new Error(
+      "A aposta atual não corresponde à maior aposta da rodada."
+    );
+  }
+
+  if (
+    state.currentTurnUid &&
+    !state.players[state.currentTurnUid]
+  ) {
+    throw new Error("Jogador do turno não encontrado.");
   }
 
   return true;
@@ -84,7 +161,7 @@ function validateState(state) {
 
 
 /* =========================================================
-   02. CRIAR ESTADO DE APOSTAS
+   03. CRIAR ESTADO DE APOSTAS
 ========================================================= */
 
 function createBettingState(
@@ -95,7 +172,10 @@ function createBettingState(
   validateAmount(smallBlind, "Small Blind");
   validateAmount(bigBlind, "Big Blind");
 
-  if (smallBlind <= 0 || bigBlind <= smallBlind) {
+  if (
+    smallBlind <= 0 ||
+    bigBlind <= smallBlind
+  ) {
     throw new Error("Configuração de blinds inválida.");
   }
 
@@ -104,7 +184,9 @@ function createBettingState(
     players.length < 2 ||
     players.length > 6
   ) {
-    throw new Error("A mesa precisa ter entre 2 e 6 jogadores.");
+    throw new Error(
+      "A mesa precisa ter entre 2 e 6 jogadores."
+    );
   }
 
   const state = {
@@ -125,23 +207,37 @@ function createBettingState(
       throw new Error("Jogador inválido.");
     }
 
-    if (Object.prototype.hasOwnProperty.call(state.players, player.uid)) {
+    if (
+      Object.prototype.hasOwnProperty.call(
+        state.players,
+        player.uid
+      )
+    ) {
       throw new Error("Jogadores duplicados.");
     }
 
-    const chips = validateAmount(player.chips, "Fichas");
-    const bet = validateAmount(player.bet ?? 0, "Aposta");
+    const chips = validateAmount(
+      player.chips,
+      "Fichas"
+    );
+
+    const bet = validateAmount(
+      player.bet ?? 0,
+      "Aposta"
+    );
+
     const totalContribution = validateAmount(
       player.totalContribution ?? 0,
       "Contribuição acumulada"
     );
 
-    state.players[player.uid] = {
+    const normalizedPlayer = {
       ...player,
       uid: player.uid,
       chips,
       bet,
       totalContribution,
+
       folded: player.folded === true,
       allIn: chips === 0 || player.allIn === true,
       sittingOut: player.sittingOut === true,
@@ -149,7 +245,22 @@ function createBettingState(
       canRaise: player.canRaise !== false
     };
 
+    if (
+      normalizedPlayer.allIn &&
+      normalizedPlayer.chips !== 0
+    ) {
+      throw new Error(
+        "Jogador all-in possui fichas disponíveis."
+      );
+    }
+
+    state.players[player.uid] = normalizedPlayer;
+
     state.pot += bet + totalContribution;
+
+    if (!Number.isSafeInteger(state.pot)) {
+      throw new Error("Valor do pote inválido.");
+    }
 
     state.currentBet = Math.max(
       state.currentBet,
@@ -164,24 +275,38 @@ function createBettingState(
 
 
 /* =========================================================
-   03. CONTRIBUIR COM UMA APOSTA
+   04. CONTRIBUIR COM UMA APOSTA
 ========================================================= */
 
 function contribute(state, player, amount) {
   validateAmount(amount, "Aposta");
 
+  if (amount <= 0) {
+    throw new Error("A contribuição precisa ser positiva.");
+  }
+
   if (amount > player.chips) {
     throw new Error("Fichas insuficientes.");
   }
 
-  if (player.folded || player.sittingOut || player.allIn) {
+  if (
+    player.folded ||
+    player.sittingOut ||
+    player.allIn
+  ) {
     throw new Error("Jogador não pode contribuir.");
+  }
+
+  const newPot = state.pot + amount;
+
+  if (!Number.isSafeInteger(newPot)) {
+    throw new Error("Valor do pote excede o limite seguro.");
   }
 
   player.chips -= amount;
   player.bet += amount;
 
-  state.pot += amount;
+  state.pot = newPot;
 
   if (player.chips === 0) {
     player.allIn = true;
@@ -192,7 +317,7 @@ function contribute(state, player, amount) {
 
 
 /* =========================================================
-   04. PAGAR BLINDS
+   05. PAGAR BLINDS
 ========================================================= */
 
 function postBlind(state, uid, amount) {
@@ -221,9 +346,6 @@ function postBlind(state, uid, amount) {
     throw new Error("Jogador não pode pagar o blind.");
   }
 
-  // O jogador paga apenas o que possui.
-  // Se não conseguir pagar o blind integral,
-  // fica automaticamente all-in.
   const paid = contribute(
     state,
     player,
@@ -235,31 +357,40 @@ function postBlind(state, uid, amount) {
     player.bet
   );
 
+  validateState(state);
+
   return paid;
 }
 
 
 /* =========================================================
-   05. JOGADORES ATIVOS
+   06. IDENTIFICAR JOGADORES
 ========================================================= */
 
 function getActivePlayers(state) {
   validateState(state);
 
   return Object.values(state.players).filter(player => {
-    return !player.folded && !player.sittingOut;
+    return (
+      !player.folded &&
+      !player.sittingOut
+    );
   });
 }
 
+
 function getPlayersWhoCanAct(state) {
   return getActivePlayers(state).filter(player => {
-    return !player.allIn && player.chips > 0;
+    return (
+      !player.allIn &&
+      player.chips > 0
+    );
   });
 }
 
 
 /* =========================================================
-   06. VERIFICAR FIM DA RODADA
+   07. VERIFICAR CONCLUSÃO DAS APOSTAS
 ========================================================= */
 
 function isBettingRoundComplete(state) {
@@ -268,19 +399,14 @@ function isBettingRoundComplete(state) {
   const active = getActivePlayers(state);
   const canAct = getPlayersWhoCanAct(state);
 
-  // Um único jogador restante vence a mão.
   if (active.length <= 1) {
     return true;
   }
 
-  // Se ninguém pode agir, a rodada terminou.
   if (canAct.length === 0) {
     return true;
   }
 
-  // Se apenas um jogador pode agir,
-  // ele ainda precisa responder caso esteja
-  // enfrentando uma aposta maior.
   if (canAct.length === 1) {
     const player = canAct[0];
 
@@ -290,8 +416,6 @@ function isBettingRoundComplete(state) {
     );
   }
 
-  // Todos os jogadores capazes de agir
-  // precisam ter respondido à aposta atual.
   return canAct.every(player => {
     return (
       player.acted &&
@@ -302,7 +426,7 @@ function isBettingRoundComplete(state) {
 
 
 /* =========================================================
-   07. REABRIR AÇÕES APÓS AUMENTO COMPLETO
+   08. REABRIR AÇÕES APÓS AUMENTO COMPLETO
 ========================================================= */
 
 function reopenBetting(state, actingUid) {
@@ -322,11 +446,17 @@ function reopenBetting(state, actingUid) {
 
 
 /* =========================================================
-   08. EXECUTAR AÇÃO
+   09. EXECUTAR AÇÃO DO JOGADOR
 ========================================================= */
 
-function applyAction(state, uid, action, amount = 0) {
+function applyAction(
+  state,
+  uid,
+  action,
+  amount = 0
+) {
   validateState(state);
+  validateAmount(amount, "Valor da ação");
 
   if (!ACTIONS.includes(action)) {
     throw new Error("Ação de poker inválida.");
@@ -337,8 +467,6 @@ function applyAction(state, uid, action, amount = 0) {
   if (!player) {
     throw new Error("Jogador não encontrado.");
   }
-
-  validatePlayer(player);
 
   if (
     player.folded ||
@@ -375,6 +503,12 @@ function applyAction(state, uid, action, amount = 0) {
     ----------------------------------------- */
 
     case "fold": {
+      if (amount !== 0) {
+        throw new Error(
+          "Fold não aceita valor de aposta."
+        );
+      }
+
       player.folded = true;
       player.acted = true;
       player.canRaise = false;
@@ -382,11 +516,18 @@ function applyAction(state, uid, action, amount = 0) {
       break;
     }
 
+
     /* -----------------------------------------
        CHECK
     ----------------------------------------- */
 
     case "check": {
+      if (amount !== 0) {
+        throw new Error(
+          "Check não aceita valor de aposta."
+        );
+      }
+
       if (toCall > 0) {
         throw new Error(
           "Não é possível passar com uma aposta pendente."
@@ -399,11 +540,18 @@ function applyAction(state, uid, action, amount = 0) {
       break;
     }
 
+
     /* -----------------------------------------
        CALL
     ----------------------------------------- */
 
     case "call": {
+      if (amount !== 0) {
+        throw new Error(
+          "Call não aceita valor adicional."
+        );
+      }
+
       if (toCall <= 0) {
         throw new Error(
           "Não existe aposta para acompanhar."
@@ -422,15 +570,14 @@ function applyAction(state, uid, action, amount = 0) {
       break;
     }
 
+
     /* -----------------------------------------
        RAISE
        amount = fichas adicionais colocadas
-       nesta ação.
+       nesta ação, incluindo o call.
     ----------------------------------------- */
 
     case "raise": {
-      validateAmount(amount, "Aumento");
-
       if (amount <= 0 || amount > player.chips) {
         throw new Error("Valor de aumento inválido.");
       }
@@ -484,11 +631,18 @@ function applyAction(state, uid, action, amount = 0) {
       break;
     }
 
+
     /* -----------------------------------------
        ALL-IN
     ----------------------------------------- */
 
     case "all-in": {
+      if (amount !== 0) {
+        throw new Error(
+          "All-in utiliza automaticamente todas as fichas."
+        );
+      }
+
       if (player.chips <= 0) {
         throw new Error("Jogador sem fichas.");
       }
@@ -523,6 +677,8 @@ function applyAction(state, uid, action, amount = 0) {
 
   state.roundComplete = isBettingRoundComplete(state);
 
+  validateState(state);
+
   return {
     state,
     action,
@@ -536,7 +692,7 @@ function applyAction(state, uid, action, amount = 0) {
 
 
 /* =========================================================
-   09. EXPORTAÇÕES
+   10. EXPORTAÇÕES
 ========================================================= */
 
 module.exports = {
