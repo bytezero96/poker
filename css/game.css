@@ -2747,4 +2747,92 @@ img {
   .player-info strong, .player-stack { font-size: 7px; }
   .human-seat { width: 106px; }
   .action-buttons .action-button { font-size: 7px; }
+/* =========================================================
+   28. ROYAL FLUSH — ESPAÇAMENTO DOS JOGADORES
+   Ajuste de posicionamento para telas mobile.
+   Preserva cores, avatares, bordas e identidade visual.
+   ========================================================= */
+
+@media screen and (max-width: 760px) {
+
+  /* Distribuição mais ampla dos adversários */
+
+  .seat-1 {
+    top: 13%;
+    left: 19%;
+    right: auto;
+    bottom: auto;
+    transform: translate(-50%, -50%);
+  }
+
+  .seat-2 {
+    top: 13%;
+    left: 81%;
+    right: auto;
+    bottom: auto;
+    transform: translate(-50%, -50%);
+  }
+
+  .seat-3 {
+    top: 51%;
+    right: 0;
+    left: auto;
+    bottom: auto;
+    transform: translateY(-50%);
+  }
+
+  .seat-5 {
+    top: 51%;
+    left: 0;
+    right: auto;
+    bottom: auto;
+    transform: translateY(-50%);
+  }
+
+  .seat-4 {
+    top: auto;
+    left: 20%;
+    right: auto;
+    bottom: 14%;
+    transform: translate(-50%, 50%);
+  }
+
+  /* Espaço adicional entre os cartões e os avatares */
+
+  .player-seat:not(.human-seat) > .player-cards {
+    bottom: calc(100% + 8px);
+    gap: 4px;
+  }
+
+  /* Mantém o jogador humano centralizado */
+
+  .human-seat {
+    left: 50%;
+    bottom: 1%;
+    transform: translate(-50%, 15%);
+  }
+}
+
+/* Ajuste para celulares estreitos */
+
+@media screen and (max-width: 390px) {
+
+  .seat-1 {
+    left: 18%;
+  }
+
+  .seat-2 {
+    left: 82%;
+  }
+
+  .seat-4 {
+    left: 19%;
+  }
+
+  .seat-3,
+  .seat-5 {
+    top: 51%;
+  }
+}
+
 }
