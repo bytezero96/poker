@@ -3,6 +3,7 @@
    ROYAL FLUSH — HAND INITIALIZER
    Inicialização completa de uma mão de poker
    Integração dos módulos do motor
+   Executado exclusivamente no servidor
 ========================================================= */
 
 const {
@@ -29,8 +30,14 @@ const {
 ========================================================= */
 
 function validateConfiguration(config) {
-  if (!config || typeof config !== "object") {
-    throw new Error("Configuração da partida inválida.");
+  if (
+    !config ||
+    typeof config !== "object" ||
+    Array.isArray(config)
+  ) {
+    throw new Error(
+      "Configuração da partida inválida."
+    );
   }
 
   const smallBlind = config.smallBlind ?? 100;
@@ -42,7 +49,9 @@ function validateConfiguration(config) {
     smallBlind <= 0 ||
     bigBlind <= smallBlind
   ) {
-    throw new Error("Valores dos blinds inválidos.");
+    throw new Error(
+      "Valores dos blinds inválidos."
+    );
   }
 
   return {
@@ -79,6 +88,12 @@ function getPositionUid(position, label) {
 ========================================================= */
 
 function getBlindPositions(handState) {
+  if (!handState || !Array.isArray(handState.players)) {
+    throw new Error(
+      "Estado da mão inválido ao identificar os blinds."
+    );
+  }
+
   const smallBlindUid = getPositionUid(
     handState.smallBlind,
     "Small Blind"
@@ -95,6 +110,19 @@ function getBlindPositions(handState) {
     );
   }
 
+  const playerUids = new Set(
+    handState.players.map(player => player.uid)
+  );
+
+  if (
+    !playerUids.has(smallBlindUid) ||
+    !playerUids.has(bigBlindUid)
+  ) {
+    throw new Error(
+      "Um dos jogadores dos blinds não pertence à mão."
+    );
+  }
+
   return {
     smallBlind: smallBlindUid,
     bigBlind: bigBlindUid
@@ -103,7 +131,72 @@ function getBlindPositions(handState) {
 
 
 /* =========================================================
-   04. CRIAR ESTADO INICIAL DA PARTIDA
+   04. VALIDAR RESULTADO DOS BLINDS
+========================================================= */
+
+function validateBlindResult(
+  blindResult,
+  gameState
+) {
+  if (
+    !blindResult ||
+    typeof blindResult !== "object"
+  ) {
+    throw new Error(
+      "Resultado dos blinds inválido."
+    );
+  }
+
+  const {
+    smallBlindPaid,
+    bigBlindPaid,
+    roundComplete
+  } = blindResult;
+
+  if (
+    !Number.isSafeInteger(smallBlindPaid) ||
+    smallBlindPaid < 0 ||
+    !Number.isSafeInteger(bigBlindPaid) ||
+    bigBlindPaid < 0 ||
+    typeof roundComplete !== "boolean"
+  ) {
+    throw new Error(
+      "Valores pagos nos blinds são inválidos."
+    );
+  }
+
+  if (
+    !gameState.betting ||
+    !gameState.betting.players
+  ) {
+    throw new Error(
+      "Estado financeiro não foi inicializado."
+    );
+  }
+
+  const totalBlindPaid =
+    smallBlindPaid + bigBlindPaid;
+
+  if (!Number.isSafeInteger(totalBlindPaid)) {
+    throw new Error(
+      "Total dos blinds excede o limite seguro."
+    );
+  }
+
+  if (
+    gameState.betting.pot !== totalBlindPaid
+  ) {
+    throw new Error(
+      "O pote não corresponde aos blinds pagos."
+    );
+  }
+
+  return true;
+}
+
+
+/* =========================================================
+   05. CRIAR ESTADO INICIAL DA PARTIDA
 ========================================================= */
 
 function initializeHand({
@@ -113,30 +206,52 @@ function initializeHand({
   smallBlind = 100,
   bigBlind = 200
 }) {
+  /*
+   * 1. Validar configuração.
+   */
+
   const config = validateConfiguration({
     smallBlind,
     bigBlind
   });
 
-  // Cria a mão, calcula as posições,
-  // embaralha o baralho e distribui as cartas.
+  /*
+   * 2. Criar a mão.
+   *
+   * Calcula posições, embaralha o baralho
+   * e distribui as cartas particulares.
+   */
+
   const handState = createHandState({
     players,
     previousDealerSeat,
     handId
   });
 
-  // Cria o estado financeiro integrado.
+  /*
+   * 3. Criar estado financeiro.
+   */
+
   const gameState = createGameState(
     handState,
     config.smallBlind,
     config.bigBlind
   );
 
-  // Identifica os jogadores responsáveis pelos blinds.
-  const blindPositions = getBlindPositions(handState);
+  /*
+   * 4. Identificar os jogadores dos blinds.
+   */
 
-  // Processa os blinds exclusivamente pelo Betting Engine.
+  const blindPositions = getBlindPositions(
+    handState
+  );
+
+  /*
+   * 5. Processar os blinds.
+   *
+   * O pagamento é executado pelo Betting Engine.
+   */
+
   const blindResult = postBlinds(
     gameState.betting,
     blindPositions,
@@ -144,15 +259,49 @@ function initializeHand({
     config.bigBlind
   );
 
-  // Sincroniza os saldos e apostas com os jogadores.
+  /*
+   * 6. Validar os valores efetivamente pagos.
+   */
+
+  validateBlindResult(
+    blindResult,
+    gameState
+  );
+
+  /*
+   * 7. Sincronizar estado financeiro.
+   */
+
   syncFinancialState(gameState);
 
-  // Atualiza o estado de conclusão das apostas.
+  /*
+   * 8. Atualizar conclusão das apostas.
+   */
+
   gameState.bettingComplete =
     blindResult.roundComplete;
 
-  // Define o primeiro jogador a agir.
+  gameState.betting.roundComplete =
+    blindResult.roundComplete;
+
+  /*
+   * 9. Definir primeiro turno.
+   *
+   * Pré-flop:
+   * - Heads-up: dealer / small blind.
+   * - Três ou mais jogadores: primeiro após o big blind.
+   */
+
   const turnState = assignFirstTurn(gameState);
+
+  if (
+    !turnState ||
+    typeof turnState !== "object"
+  ) {
+    throw new Error(
+      "Não foi possível definir o primeiro turno."
+    );
+  }
 
   gameState.currentTurnUid =
     turnState.currentTurnUid;
@@ -163,16 +312,25 @@ function initializeHand({
   gameState.bettingComplete =
     turnState.bettingComplete;
 
-  // O Betting Engine também precisa conhecer
-  // o jogador que possui o turno atual.
+  /*
+   * 10. Sincronizar o turno com o Betting Engine.
+   */
+
   gameState.betting.currentTurnUid =
     gameState.currentTurnUid;
 
   gameState.betting.roundComplete =
     gameState.bettingComplete;
 
-  // Confere a consistência final.
+  /*
+   * 11. Validar estado final.
+   */
+
   validateGameState(gameState);
+
+  /*
+   * 12. Retornar resultado.
+   */
 
   return {
     gameState,
@@ -191,12 +349,13 @@ function initializeHand({
 
 
 /* =========================================================
-   05. EXPORTAÇÕES
+   06. EXPORTAÇÕES
 ========================================================= */
 
 module.exports = {
   validateConfiguration,
   getPositionUid,
   getBlindPositions,
+  validateBlindResult,
   initializeHand
 };
