@@ -3,6 +3,7 @@
    ROYAL FLUSH — ROUND MANAGER
    Controle das etapas de uma mão de Texas Hold'em
    Pré-flop | Flop | Turn | River | Showdown
+   Executado exclusivamente no servidor
 ========================================================= */
 
 const { drawCards } = require("./deck");
@@ -47,7 +48,11 @@ const STREET_CARDS = {
 ========================================================= */
 
 function validateGameState(gameState) {
-  if (!gameState || typeof gameState !== "object") {
+  if (
+    !gameState ||
+    typeof gameState !== "object" ||
+    Array.isArray(gameState)
+  ) {
     throw new Error("Estado da partida inválido.");
   }
 
@@ -71,9 +76,7 @@ function validateGameState(gameState) {
     throw new Error("Cartas comunitárias inválidas.");
   }
 
-  if (
-    !Array.isArray(gameState.burnedCards)
-  ) {
+  if (!Array.isArray(gameState.burnedCards)) {
     throw new Error("Cartas queimadas inválidas.");
   }
 
@@ -98,12 +101,16 @@ function getNextStreet(currentStreet) {
     throw new Error("Etapa atual inválida.");
   }
 
-  if (currentStreet === "finished") {
+  if (
+    currentStreet === "finished" ||
+    currentStreet === "showdown"
+  ) {
     return "finished";
   }
 
   return STREETS[currentIndex + 1];
 }
+
 
 function getCardsToDeal(street) {
   if (
@@ -125,17 +132,22 @@ function getCardsToDeal(street) {
 
 function getPlayersStillInHand(players) {
   return players.filter(player => {
-    return player.folded !== true &&
-      player.sittingOut !== true;
+    return (
+      player.folded !== true &&
+      player.sittingOut !== true
+    );
   });
 }
 
+
 function getPlayersWhoCanAct(players) {
   return players.filter(player => {
-    return player.folded !== true &&
+    return (
+      player.folded !== true &&
       player.allIn !== true &&
       player.sittingOut !== true &&
-      player.chips > 0;
+      player.chips > 0
+    );
   });
 }
 
@@ -144,7 +156,6 @@ function getPlayersWhoCanAct(players) {
    05. CONSOLIDAR CONTRIBUIÇÕES
 ========================================================= */
 
-// Mantida como função auxiliar para listas de jogadores.
 function settleStreetContributions(players) {
   if (!Array.isArray(players)) {
     throw new Error("Lista de jogadores inválida.");
@@ -168,8 +179,10 @@ function settleStreetContributions(players) {
 
     return {
       ...player,
+
       totalContribution:
         previousContribution + currentBet,
+
       bet: 0,
       acted: false
     };
@@ -177,12 +190,16 @@ function settleStreetContributions(players) {
 }
 
 
-// Consolida as apostas no estado financeiro oficial.
+/* =========================================================
+   06. CONSOLIDAR ESTADO FINANCEIRO
+========================================================= */
+
 function settleBettingContributions(betting) {
   if (
     !betting ||
     !betting.players ||
-    typeof betting.players !== "object"
+    typeof betting.players !== "object" ||
+    Array.isArray(betting.players)
   ) {
     throw new Error("Estado financeiro inválido.");
   }
@@ -220,7 +237,8 @@ function settleBettingContributions(betting) {
       canRaise:
         player.folded !== true &&
         player.allIn !== true &&
-        player.sittingOut !== true
+        player.sittingOut !== true &&
+        player.chips > 0
     };
   }
 
@@ -239,7 +257,7 @@ function settleBettingContributions(betting) {
 
 
 /* =========================================================
-   06. DISTRIBUIR CARTAS COMUNITÁRIAS
+   07. DISTRIBUIR CARTAS COMUNITÁRIAS
 ========================================================= */
 
 function dealStreetCards(deck, street, burnedCards = []) {
@@ -285,16 +303,25 @@ function dealStreetCards(deck, street, burnedCards = []) {
 
 
 /* =========================================================
-   07. PREPARAR O ESTADO DA NOVA RODADA
+   08. PREPARAR A NOVA RODADA
 ========================================================= */
 
-function prepareNextBettingRound(gameState) {
+function prepareNextBettingRound(
+  gameState,
+  nextStreet = gameState.street
+) {
+  if (!STREETS.includes(nextStreet)) {
+    throw new Error("Próxima etapa inválida.");
+  }
+
   const nextBetting = settleBettingContributions(
     gameState.betting
   );
 
   const nextState = {
     ...gameState,
+
+    street: nextStreet,
 
     players: gameState.players.map(player => ({
       ...player
@@ -310,22 +337,53 @@ function prepareNextBettingRound(gameState) {
     bettingComplete: false
   };
 
-  // Sincroniza os jogadores com o estado financeiro.
   syncFinancialState(nextState);
 
-  // Se restar no máximo um jogador apto a agir,
-  // não existe mais rodada de apostas.
   const playersWhoCanAct =
     getBettingPlayersWhoCanAct(nextState.betting);
+
+  /*
+   * Showdown não possui uma nova rodada de apostas.
+   */
+
+  if (nextStreet === "showdown") {
+    nextState.bettingComplete = true;
+    nextState.betting.roundComplete = true;
+
+    nextState.currentTurnUid = null;
+    nextState.currentTurnSeat = null;
+
+    nextState.betting.currentTurnUid = null;
+
+    return nextState;
+  }
+
+  /*
+   * Se restar no máximo um jogador apto a agir,
+   * a rodada termina sem solicitar outra ação.
+   *
+   * Isso permite distribuir as próximas cartas
+   * quando os jogadores restantes estão em all-in.
+   */
 
   if (playersWhoCanAct.length <= 1) {
     nextState.bettingComplete = true;
     nextState.betting.roundComplete = true;
 
+    nextState.currentTurnUid = null;
+    nextState.currentTurnSeat = null;
+
+    nextState.betting.currentTurnUid = null;
+
     return nextState;
   }
 
-  // Define o primeiro jogador da nova rodada.
+  /*
+   * A etapa já foi atualizada antes desta chamada.
+   * Portanto, assignFirstTurn calcula a ordem correta:
+   * pré-flop ou pós-flop.
+   */
+
   const turnState = assignFirstTurn(nextState);
 
   nextState.currentTurnUid =
@@ -338,17 +396,17 @@ function prepareNextBettingRound(gameState) {
     turnState.bettingComplete;
 
   nextState.betting.currentTurnUid =
-    nextState.currentTurnUid;
+    turnState.currentTurnUid;
 
   nextState.betting.roundComplete =
-    nextState.bettingComplete;
+    turnState.bettingComplete;
 
   return nextState;
 }
 
 
 /* =========================================================
-   08. AVANÇAR A RODADA
+   09. AVANÇAR A RODADA
 ========================================================= */
 
 function advanceStreet(gameState) {
@@ -378,38 +436,55 @@ function advanceStreet(gameState) {
   }
 
   /*
-   * Se todos os adversários desistiram,
-   * a mão termina sem distribuir novas cartas.
+   * Vitória por desistência.
+   *
+   * O vencedor e o valor do pote são registrados.
+   * O pagamento efetivo será realizado pelo sistema
+   * de liquidação de potes.
    */
+
   if (playersInHand.length === 1) {
-    const nextState = prepareNextBettingRound(gameState);
+    const winner = playersInHand[0];
 
-    nextState.street = "finished";
+    const nextState = prepareNextBettingRound(
+      gameState,
+      "showdown"
+    );
 
-    nextState.bettingComplete = true;
-
-    nextState.betting.roundComplete = true;
+    nextState.status = "showdown";
 
     nextState.result = {
       type: "uncontested",
-      winner: playersInHand[0].uid
+      winner: winner.uid,
+      pot: nextState.betting.pot,
+      payoutPending: true
     };
+
+    validateGameState(nextState);
 
     return nextState;
   }
 
   const nextStreet = getNextStreet(gameState.street);
 
-  const nextState = prepareNextBettingRound(gameState);
+  /*
+   * O próximo estado é preparado com a nova etapa
+   * antes de definir o primeiro jogador.
+   */
+
+  const nextState = prepareNextBettingRound(
+    gameState,
+    nextStreet
+  );
 
   /*
-   * Depois do River, a próxima etapa é o Showdown.
+   * Depois do River, avançamos para o Showdown.
    */
+
   if (nextStreet === "showdown") {
-    nextState.street = "showdown";
+    nextState.status = "showdown";
 
     nextState.bettingComplete = true;
-
     nextState.betting.roundComplete = true;
 
     nextState.currentTurnUid = null;
@@ -423,8 +498,9 @@ function advanceStreet(gameState) {
   }
 
   /*
-   * Distribui Flop, Turn ou River.
+   * Distribuir Flop, Turn ou River.
    */
+
   const dealResult = dealStreetCards(
     nextState.deck,
     nextStreet,
@@ -441,11 +517,10 @@ function advanceStreet(gameState) {
   nextState.burnedCards =
     dealResult.burnedCards;
 
-  nextState.street = nextStreet;
-
-  // O pote permanece acumulado.
-  // Apenas as apostas da rodada anterior
-  // foram transferidas para totalContribution.
+  /*
+   * O pote permanece acumulado.
+   * As apostas anteriores já foram consolidadas.
+   */
 
   validateGameState(nextState);
 
@@ -454,7 +529,7 @@ function advanceStreet(gameState) {
 
 
 /* =========================================================
-   09. FINALIZAR A MÃO
+   10. FINALIZAR A MÃO
 ========================================================= */
 
 function finishHand(gameState, result) {
@@ -473,6 +548,7 @@ function finishHand(gameState, result) {
   const finishedState = {
     ...gameState,
 
+    status: "finished",
     street: "finished",
 
     bettingComplete: true,
@@ -496,7 +572,7 @@ function finishHand(gameState, result) {
 
 
 /* =========================================================
-   10. EXPORTAÇÕES
+   11. EXPORTAÇÕES
 ========================================================= */
 
 module.exports = {
