@@ -32,14 +32,14 @@ function validateContributions(contributions) {
 
 
 /* =========================================================
-   02. CRIAR POTÊS PARALELOS
+   02. CALCULAR POTÊS PARALELOS
 ========================================================= */
 
 function calculateSidePots(contributions, foldedPlayers = []) {
   validateContributions(contributions);
 
   if (!Array.isArray(foldedPlayers)) {
-    throw new Error("Lista de jogadores eliminados inválida.");
+    throw new Error("Lista de jogadores desistentes inválida.");
   }
 
   const folded = new Set(foldedPlayers);
@@ -67,13 +67,30 @@ function calculateSidePots(contributions, foldedPlayers = []) {
       .filter(uid => !folded.has(uid));
 
     if (amount > 0) {
-      pots.push({
-        id: pots.length,
-        amount,
-        eligiblePlayers,
-        contributors: contributors.map(([uid]) => uid),
-        level
-      });
+      const lastPot = pots[pots.length - 1];
+
+      // Se ninguém puder disputar este nível,
+      // o valor é incorporado ao último pote elegível.
+      if (eligiblePlayers.length === 0) {
+        if (!lastPot) {
+          throw new Error(
+            "Não existe jogador elegível para receber as contribuições."
+          );
+        }
+
+        lastPot.amount += amount;
+        lastPot.contributors.push(
+          ...contributors.map(([uid]) => uid)
+        );
+      } else {
+        pots.push({
+          id: pots.length,
+          amount,
+          eligiblePlayers,
+          contributors: contributors.map(([uid]) => uid),
+          level
+        });
+      }
     }
 
     previousLevel = level;
@@ -87,8 +104,12 @@ function calculateSidePots(contributions, foldedPlayers = []) {
    03. DISTRIBUIR UM POTE
 ========================================================= */
 
-function distributePot(pot, winners) {
-  if (!pot || !Number.isSafeInteger(pot.amount) || pot.amount < 0) {
+function distributePot(pot, winners, seatOrder = []) {
+  if (
+    !pot ||
+    !Number.isSafeInteger(pot.amount) ||
+    pot.amount < 0
+  ) {
     throw new Error("Pote inválido.");
   }
 
@@ -104,19 +125,38 @@ function distributePot(pot, winners) {
     }
   }
 
-  const share = Math.floor(pot.amount / uniqueWinners.length);
-  const remainder = pot.amount % uniqueWinners.length;
+  // A ordem dos assentos será utilizada para
+  // distribuir fichas indivisíveis posteriormente.
+  const orderedWinners = uniqueWinners.sort((a, b) => {
+    const indexA = seatOrder.indexOf(a);
+    const indexB = seatOrder.indexOf(b);
+
+    if (indexA === -1 && indexB === -1) {
+      return a.localeCompare(b);
+    }
+
+    if (indexA === -1) return 1;
+    if (indexB === -1) return -1;
+
+    return indexA - indexB;
+  });
+
+  const share = Math.floor(
+    pot.amount / orderedWinners.length
+  );
+
+  const remainder = pot.amount % orderedWinners.length;
 
   const payouts = {};
 
-  uniqueWinners.sort().forEach((uid, index) => {
+  orderedWinners.forEach((uid, index) => {
     payouts[uid] = share + (index < remainder ? 1 : 0);
   });
 
   return {
     potId: pot.id,
     amount: pot.amount,
-    winners: uniqueWinners,
+    winners: orderedWinners,
     payouts
   };
 }
