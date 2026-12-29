@@ -1,7 +1,8 @@
 
 /* =========================================================
    ROYAL FLUSH — POT MANAGER
-   Controle financeiro dos potes durante uma mão
+   Controle e conferência dos potes
+   Integração com Betting Engine
 ========================================================= */
 
 function validateAmount(amount, label = "Valor") {
@@ -36,6 +37,7 @@ function validatePlayers(players) {
 
     validateAmount(player.chips, "Saldo");
     validateAmount(player.bet || 0, "Aposta");
+
     validateAmount(
       player.totalContribution || 0,
       "Contribuição acumulada"
@@ -44,6 +46,10 @@ function validatePlayers(players) {
 
   return true;
 }
+
+/* =========================================================
+   01. CALCULAR POTE
+========================================================= */
 
 function calculatePot(players) {
   validatePlayers(players);
@@ -55,14 +61,20 @@ function calculatePot(players) {
   }, 0);
 }
 
+/* =========================================================
+   02. RECOLHER APOSTAS DA RODADA
+========================================================= */
+
 function collectStreetBets(players) {
   validatePlayers(players);
 
   const updatedPlayers = players.map(player => ({
     ...player,
+
     totalContribution:
       (player.totalContribution || 0) +
       (player.bet || 0),
+
     bet: 0
   }));
 
@@ -72,44 +84,15 @@ function collectStreetBets(players) {
   };
 }
 
-function addContribution(players, uid, amount) {
-  validatePlayers(players);
-  validateAmount(amount);
-
-  if (amount === 0) {
-    throw new Error("A contribuição precisa ser maior que zero.");
-  }
-
-  const playerExists = players.some(
-    player => player.uid === uid
-  );
-
-  if (!playerExists) {
-    throw new Error("Jogador não encontrado.");
-  }
-
-  const updatedPlayers = players.map(player => {
-    if (player.uid !== uid) return player;
-
-    if (player.chips < amount) {
-      throw new Error("Jogador não possui fichas suficientes.");
-    }
-
-    return {
-      ...player,
-      chips: player.chips - amount,
-      bet: (player.bet || 0) + amount
-    };
-  });
-
-  return {
-    players: updatedPlayers,
-    pot: calculatePot(updatedPlayers)
-  };
-}
+/* =========================================================
+   03. CONFERIR CONSISTÊNCIA DO POTE
+========================================================= */
 
 function verifyPot(gameState) {
-  if (!gameState || !Array.isArray(gameState.players)) {
+  if (
+    !gameState ||
+    !Array.isArray(gameState.players)
+  ) {
     throw new Error("Estado da partida inválido.");
   }
 
@@ -120,7 +103,7 @@ function verifyPot(gameState) {
     gameState.pot !== calculatedPot
   ) {
     throw new Error(
-      `Divergência no pote: esperado ${calculatedPot}, encontrado ${gameState.pot}.`
+      `Divergência no pote: calculado ${calculatedPot}, registrado ${gameState.pot}.`
     );
   }
 
@@ -130,11 +113,14 @@ function verifyPot(gameState) {
   };
 }
 
+/* =========================================================
+   04. EXPORTAÇÕES
+========================================================= */
+
 module.exports = {
   validateAmount,
   validatePlayers,
   calculatePot,
   collectStreetBets,
-  addContribution,
   verifyPot
 };
