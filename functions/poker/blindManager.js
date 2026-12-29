@@ -3,9 +3,11 @@
    ROYAL FLUSH — BLIND MANAGER
    Integração dos blinds ao Betting Engine
    Texas Hold'em
+   Executado exclusivamente no servidor
 ========================================================= */
 
 const {
+  validateState,
   postBlind,
   getActivePlayers,
   isBettingRoundComplete
@@ -45,7 +47,9 @@ function validatePositions(state, positions) {
   }
 
   if (smallBlindPlayer.uid === bigBlindPlayer.uid) {
-    throw new Error("Os blinds precisam pertencer a jogadores diferentes.");
+    throw new Error(
+      "Os blinds precisam pertencer a jogadores diferentes."
+    );
   }
 
   return {
@@ -70,10 +74,33 @@ function postBlinds(state, positions, smallBlind, bigBlind) {
     throw new Error("Os blinds desta mão já foram pagos.");
   }
 
+  validateState(state);
   validatePositions(state, positions);
 
-  // O Betting Engine realiza todos os descontos.
-  // Não descontamos fichas manualmente neste módulo.
+  /*
+   * O bringIn representa o valor nominal do
+   * Big Blind, independentemente das fichas
+   * efetivamente disponíveis para pagamento.
+   *
+   * Exemplo:
+   * Big Blind nominal: 200
+   * Fichas do jogador: 50
+   * Bring-in: 200
+   * Pagamento efetivo: 50
+   */
+
+  state.bringIn = bigBlind;
+
+  state.currentBet = Math.max(
+    state.currentBet,
+    bigBlind
+  );
+
+  /*
+   * O Betting Engine desconta somente
+   * as fichas que cada jogador possui.
+   */
+
   const smallBlindPaid = postBlind(
     state,
     positions.smallBlind,
@@ -96,6 +123,8 @@ function postBlinds(state, positions, smallBlind, bigBlind) {
 
   state.roundComplete = isBettingRoundComplete(state);
 
+  validateState(state);
+
   return {
     state,
 
@@ -104,6 +133,7 @@ function postBlinds(state, positions, smallBlind, bigBlind) {
 
     pot: state.pot,
     currentBet: state.currentBet,
+    bringIn: state.bringIn,
 
     activePlayers: getActivePlayers(state),
 
