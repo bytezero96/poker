@@ -36,7 +36,7 @@ const CONFIG = {
   SMALL_BLIND: 100,
   BIG_BLIND: 200,
   TURN_SECONDS: 20,
-  VERSION: "1.0.2"
+  VERSION: "1.0.3"
 };
 
 const REGION = "us-central1";
@@ -47,6 +47,7 @@ const REGION = "us-central1";
 ========================================================= */
 
 function requireAuthentication(request) {
+
   if (!request.auth) {
     throw new HttpsError(
       "unauthenticated",
@@ -63,6 +64,7 @@ function requireAuthentication(request) {
 ========================================================= */
 
 async function getAuthenticatedPlayer(uid) {
+
   const snapshot = await db
     .collection("players")
     .doc(uid)
@@ -90,6 +92,7 @@ async function getAuthenticatedPlayer(uid) {
 ========================================================= */
 
 function validateBuyIn(value) {
+
   const buyIn = Number(value);
 
   if (
@@ -107,6 +110,7 @@ function validateBuyIn(value) {
 
 
 function validateRoomId(roomId) {
+
   if (
     typeof roomId !== "string" ||
     !/^[a-zA-Z0-9_-]{5,100}$/.test(roomId)
@@ -122,10 +126,12 @@ function validateRoomId(roomId) {
 
 
 function generateInviteCode() {
+
   return crypto
     .randomBytes(4)
     .toString("hex")
     .toUpperCase();
+
 }
 
 
@@ -138,11 +144,14 @@ exports.multiplayerStatus = onCall(
   async (request) => {
 
     const uid = requireAuthentication(request);
+
     const player = await getAuthenticatedPlayer(uid);
 
     return {
       success: true,
+
       service: "Royal Flush Multiplayer",
+
       version: CONFIG.VERSION,
 
       player,
@@ -156,6 +165,7 @@ exports.multiplayerStatus = onCall(
 
       timestamp: Date.now()
     };
+
   }
 );
 
@@ -171,8 +181,15 @@ exports.multiplayerDatabaseStatus = onCall(
     requireAuthentication(request);
 
     try {
-      await db.collection("players").limit(1).get();
-      await realtimeDb.ref("system/health").get();
+
+      await db
+        .collection("players")
+        .limit(1)
+        .get();
+
+      await realtimeDb
+        .ref("system/health")
+        .get();
 
       return {
         success: true,
@@ -181,13 +198,19 @@ exports.multiplayerDatabaseStatus = onCall(
       };
 
     } catch (error) {
-      console.error(error);
+
+      console.error(
+        "[Royal Flush] Database status error:",
+        error
+      );
 
       throw new HttpsError(
         "unavailable",
         "Não foi possível verificar os bancos."
       );
+
     }
+
   }
 );
 
@@ -201,12 +224,17 @@ exports.createRoom = onCall(
   async (request) => {
 
     const uid = requireAuthentication(request);
+
     const player = await getAuthenticatedPlayer(uid);
 
     const data = request.data || {};
 
     const type = data.type;
-    const name = String(data.name || "").trim();
+
+    const name = String(
+      data.name || ""
+    ).trim();
+
     const buyIn = validateBuyIn(data.buyIn);
 
     if (!["public", "private"].includes(type)) {
@@ -223,22 +251,37 @@ exports.createRoom = onCall(
       );
     }
 
-    const roomRef = realtimeDb.ref("rooms").push();
+    const roomRef = realtimeDb
+      .ref("rooms")
+      .push();
+
     const roomId = roomRef.key;
 
     const inviteCode =
-      type === "private" ? generateInviteCode() : null;
+      type === "private"
+        ? generateInviteCode()
+        : null;
+
+
+    /* ================================================
+       INFORMAÇÕES DA SALA
+       O convite não fica dentro de info.
+    ================================================ */
 
     const room = {
+
       info: {
         roomId,
         name,
         type,
         buyIn,
+
         maxPlayers: CONFIG.MAX_PLAYERS,
+
         status: "waiting",
+
         ownerUid: uid,
-        inviteCode,
+
         createdAt: Date.now()
       },
 
@@ -251,42 +294,74 @@ exports.createRoom = onCall(
           seat: 0
         }
       }
+
     };
 
-    try {
-      await roomRef.set(room);
 
-      if (type === "public") {
-        await realtimeDb
-          .ref(`publicRooms/${roomId}`)
-          .set({
-            roomId,
-            name,
-            buyIn,
-            playersCount: 1,
-            maxPlayers: CONFIG.MAX_PLAYERS,
-            status: "waiting"
-          });
-      }
+    /* ================================================
+       CONVITE PRIVADO
+       Acesso exclusivo pelo backend.
+    ================================================ */
+
+    if (inviteCode) {
+
+      room.private = {
+        inviteCode
+      };
+
+    }
+
+
+    /* ================================================
+       GRAVAÇÃO ATÔMICA
+    ================================================ */
+
+    const updates = {};
+
+    updates[`rooms/${roomId}`] = room;
+
+    if (type === "public") {
+
+      updates[`publicRooms/${roomId}`] = {
+        roomId,
+        name,
+        buyIn,
+        playersCount: 1,
+        maxPlayers: CONFIG.MAX_PLAYERS,
+        status: "waiting"
+      };
+
+    }
+
+    try {
+
+      await realtimeDb
+        .ref()
+        .update(updates);
 
       return {
         success: true,
         roomId,
         type,
         name,
+        buyIn,
         inviteCode
       };
 
     } catch (error) {
-      await roomRef.remove().catch(() => {});
 
-      console.error(error);
+      console.error(
+        "[Royal Flush] Create room error:",
+        error
+      );
 
       throw new HttpsError(
         "internal",
         "Não foi possível criar a sala."
       );
+
     }
+
   }
 );
 
@@ -300,40 +375,75 @@ exports.joinRoom = onCall(
   async (request) => {
 
     const uid = requireAuthentication(request);
+
     const player = await getAuthenticatedPlayer(uid);
 
     const data = request.data || {};
+
     const roomId = validateRoomId(data.roomId);
 
-    const roomRef = realtimeDb.ref(`rooms/${roomId}`);
+    const suppliedInviteCode = String(
+      data.inviteCode || ""
+    ).trim().toUpperCase();
+
+    const roomRef = realtimeDb
+      .ref(`rooms/${roomId}`);
+
+
+    /* ================================================
+       TRANSAÇÃO DE ENTRADA
+    ================================================ */
 
     const result = await roomRef.transaction((room) => {
 
-      if (!room || !room.info || !room.players) {
+      if (
+        !room ||
+        !room.info ||
+        !room.players
+      ) {
         return;
       }
+
+
+      /* Sala precisa estar aguardando jogadores */
 
       if (room.info.status !== "waiting") {
         return;
       }
 
-      if (
-        room.info.type === "private" &&
-        room.info.inviteCode !==
-          String(data.inviteCode || "").trim().toUpperCase()
-      ) {
-        return;
+
+      /* Validar convite de sala privada */
+
+      if (room.info.type === "private") {
+
+        const correctCode =
+          room.private &&
+          room.private.inviteCode === suppliedInviteCode;
+
+        if (!correctCode) {
+          return;
+        }
+
       }
+
+
+      /* Jogador já está na sala */
 
       if (room.players[uid]) {
         return room;
       }
+
+
+      /* Verificar capacidade */
 
       const playerIds = Object.keys(room.players);
 
       if (playerIds.length >= CONFIG.MAX_PLAYERS) {
         return;
       }
+
+
+      /* Encontrar assento disponível */
 
       const occupiedSeats = playerIds.map(
         (id) => room.players[id].seat
@@ -345,40 +455,72 @@ exports.joinRoom = onCall(
         seat++;
       }
 
+
+      /* Registrar jogador */
+
       room.players[uid] = {
+
         uid,
+
         displayName: player.displayName,
+
         avatar: player.avatar,
+
         joinedAt: Date.now(),
+
         seat
+
       };
 
       return room;
 
     }, undefined, false);
 
+
     if (!result.committed) {
+
       throw new HttpsError(
         "failed-precondition",
-        "Não foi possível entrar. A sala pode estar cheia, fechada ou o convite é inválido."
+        "Não foi possível entrar. Verifique a sala, o convite ou a disponibilidade de assentos."
       );
+
     }
+
 
     const room = result.snapshot.val();
-    const playersCount = Object.keys(room.players).length;
+
+    const playersCount = Object.keys(
+      room.players
+    ).length;
+
+
+    /* ================================================
+       ATUALIZAR LISTAGEM PÚBLICA
+    ================================================ */
 
     if (room.info.type === "public") {
+
       await realtimeDb
         .ref(`publicRooms/${roomId}`)
-        .update({ playersCount });
+        .update({
+          playersCount
+        });
+
     }
 
+
     return {
+
       success: true,
+
       roomId,
+
       playersCount,
+
       maxPlayers: CONFIG.MAX_PLAYERS
+
     };
+
   }
 );
 
@@ -394,58 +536,129 @@ exports.leaveRoom = onCall(
     const uid = requireAuthentication(request);
 
     const data = request.data || {};
+
     const roomId = validateRoomId(data.roomId);
 
-    const roomRef = realtimeDb.ref(`rooms/${roomId}`);
+    const roomRef = realtimeDb
+      .ref(`rooms/${roomId}`);
+
+
+    /* ================================================
+       TRANSAÇÃO DE SAÍDA
+    ================================================ */
 
     const result = await roomRef.transaction((room) => {
 
-      if (!room || !room.players || !room.players[uid]) {
+      if (
+        !room ||
+        !room.players ||
+        !room.players[uid]
+      ) {
         return;
       }
 
+
+      /* Remover jogador */
+
       delete room.players[uid];
+
+
+      const remainingIds = Object.keys(
+        room.players
+      );
+
+
+      /* Transferir propriedade da sala */
+
+      if (
+        room.info &&
+        room.info.ownerUid === uid &&
+        remainingIds.length > 0
+      ) {
+
+        room.info.ownerUid = remainingIds[0];
+
+      }
+
 
       return room;
 
     }, undefined, false);
 
+
     if (!result.committed) {
+
       throw new HttpsError(
         "not-found",
         "Sala ou jogador não encontrado."
       );
+
     }
+
 
     const room = result.snapshot.val();
 
-    if (!room || !room.players ||
-        Object.keys(room.players).length === 0) {
 
-      await roomRef.remove();
+    /* ================================================
+       SALA VAZIA
+    ================================================ */
+
+    if (
+      !room ||
+      !room.players ||
+      Object.keys(room.players).length === 0
+    ) {
 
       await realtimeDb
-        .ref(`publicRooms/${roomId}`)
-        .remove();
+        .ref()
+        .update({
+
+          [`rooms/${roomId}`]: null,
+
+          [`publicRooms/${roomId}`]: null
+
+        });
 
       return {
         success: true,
-        roomDeleted: true
+        roomDeleted: true,
+        playersCount: 0
       };
+
     }
 
-    const playersCount = Object.keys(room.players).length;
+
+    /* ================================================
+       ATUALIZAR QUANTIDADE DE JOGADORES
+    ================================================ */
+
+    const playersCount = Object.keys(
+      room.players
+    ).length;
+
 
     if (room.info.type === "public") {
+
       await realtimeDb
         .ref(`publicRooms/${roomId}`)
-        .update({ playersCount });
+        .update({
+          playersCount
+        });
+
     }
 
+
     return {
+
       success: true,
+
       roomDeleted: false,
-      playersCount
+
+      playersCount,
+
+      newOwnerUid: room.info.ownerUid
+
     };
+
   }
 );
