@@ -43,12 +43,21 @@ function canPlayerAct(player) {
   );
 }
 
-function getNextActor(players, currentSeat) {
+function getPlayersInHand(players) {
+  return players.filter(player =>
+    player.folded !== true &&
+    player.sittingOut !== true
+  );
+}
+
+function getNextActor(players, currentSeat, predicate = canPlayerAct) {
   const ordered = validatePlayers(players);
 
-  if (!Number.isInteger(currentSeat) ||
-      currentSeat < 0 ||
-      currentSeat > 5) {
+  if (
+    !Number.isInteger(currentSeat) ||
+    currentSeat < 0 ||
+    currentSeat > 5
+  ) {
     throw new Error("Assento atual inválido.");
   }
 
@@ -59,7 +68,7 @@ function getNextActor(players, currentSeat) {
       item => item.seat === nextSeat
     );
 
-    if (player && canPlayerAct(player)) {
+    if (player && predicate(player)) {
       return player;
     }
   }
@@ -73,25 +82,19 @@ function getFirstActor(gameState) {
   }
 
   const players = validatePlayers(gameState.players);
+  const inHand = getPlayersInHand(players);
 
-  const activePlayers = players.filter(
-    player => player.folded !== true &&
-      player.sittingOut !== true
-  );
-
-  if (activePlayers.length < 2) {
+  if (inHand.length < 2) {
     return null;
   }
 
-  let referenceSeat;
-
-  if (gameState.street === "preflop") {
-    referenceSeat = activePlayers.length === 2
-      ? gameState.dealerSeat
-      : gameState.bigBlindSeat;
-  } else {
-    referenceSeat = gameState.dealerSeat;
-  }
+  const referenceSeat = gameState.street === "preflop"
+    ? (
+        inHand.length === 2
+          ? gameState.dealerSeat
+          : gameState.bigBlindSeat
+      )
+    : gameState.dealerSeat;
 
   if (!Number.isInteger(referenceSeat)) {
     throw new Error("Posição de referência inválida.");
@@ -101,29 +104,48 @@ function getFirstActor(gameState) {
 }
 
 function getActionOrder(gameState) {
-  if (!gameState || !Array.isArray(gameState.players)) {
-    throw new Error("Estado da partida inválido.");
-  }
-
   const firstActor = getFirstActor(gameState);
 
-  if (!firstActor) {
-    return [];
-  }
+  if (!firstActor) return [];
 
+  const players = validatePlayers(gameState.players);
   const order = [];
-  let current = firstActor;
+  let currentSeat = firstActor.seat;
 
-  while (current && !order.includes(current.uid)) {
-    order.push(current.uid);
+  for (let i = 0; i < 6; i++) {
+    const nextPlayer = i === 0
+      ? firstActor
+      : getNextActor(players, currentSeat);
 
-    current = getNextActor(
-      gameState.players,
-      current.seat
-    );
+    if (!nextPlayer || order.includes(nextPlayer.uid)) {
+      break;
+    }
+
+    order.push(nextPlayer.uid);
+    currentSeat = nextPlayer.seat;
   }
 
   return order;
+}
+
+function getPendingActors(gameState, currentUid) {
+  const players = validatePlayers(gameState.players);
+
+  const currentBet = Number(gameState.currentBet || 0);
+
+  return players.filter(player => {
+    if (!canPlayerAct(player)) return false;
+
+    const bet = Number(player.bet || 0);
+
+    return (
+      player.uid !== currentUid &&
+      (
+        player.acted !== true ||
+        bet < currentBet
+      )
+    );
+  });
 }
 
 function advanceTurn(gameState) {
@@ -146,12 +168,26 @@ function advanceTurn(gameState) {
     throw new Error("Jogador atual não encontrado.");
   }
 
+  const pending = getPendingActors(
+    gameState,
+    currentPlayer.uid
+  );
+
+  if (pending.length === 0) {
+    return {
+      ...gameState,
+      currentTurnUid: null,
+      currentTurnSeat: null,
+      bettingComplete: true
+    };
+  }
+
   const nextPlayer = getNextActor(
-    gameState.players,
+    pending,
     currentPlayer.seat
   );
 
-  if (!nextPlayer || nextPlayer.uid === currentPlayer.uid) {
+  if (!nextPlayer) {
     return {
       ...gameState,
       currentTurnUid: null,
@@ -163,7 +199,8 @@ function advanceTurn(gameState) {
   return {
     ...gameState,
     currentTurnUid: nextPlayer.uid,
-    currentTurnSeat: nextPlayer.seat
+    currentTurnSeat: nextPlayer.seat,
+    bettingComplete: false
   };
 }
 
@@ -181,9 +218,11 @@ function assignFirstTurn(gameState) {
 module.exports = {
   validatePlayers,
   canPlayerAct,
+  getPlayersInHand,
   getNextActor,
   getFirstActor,
   getActionOrder,
+  getPendingActors,
   advanceTurn,
   assignFirstTurn
 };
