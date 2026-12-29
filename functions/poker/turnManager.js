@@ -5,6 +5,10 @@
    Integração com Game State e Betting Engine
 ========================================================= */
 
+const {
+  isBettingRoundComplete
+} = require("./betting");
+
 
 /* =========================================================
    01. VALIDAÇÃO DOS JOGADORES
@@ -45,7 +49,9 @@ function validatePlayers(players) {
     uids.add(player.uid);
   }
 
-  return [...players].sort((a, b) => a.seat - b.seat);
+  return [...players].sort(
+    (a, b) => a.seat - b.seat
+  );
 }
 
 
@@ -63,16 +69,21 @@ function canPlayerAct(player) {
   );
 }
 
+
 function getPlayersInHand(players) {
-  return players.filter(player =>
-    player.folded !== true &&
-    player.sittingOut !== true
-  );
+  const ordered = validatePlayers(players);
+
+  return ordered.filter(player => {
+    return (
+      player.folded !== true &&
+      player.sittingOut !== true
+    );
+  });
 }
 
 
 /* =========================================================
-   03. PRÓXIMO JOGADOR
+   03. ENCONTRAR PRÓXIMO JOGADOR
 ========================================================= */
 
 function getNextActor(
@@ -88,6 +99,10 @@ function getNextActor(
     currentSeat > 5
   ) {
     throw new Error("Assento atual inválido.");
+  }
+
+  if (typeof predicate !== "function") {
+    throw new Error("Critério de jogador inválido.");
   }
 
   for (let step = 1; step <= 6; step++) {
@@ -119,26 +134,36 @@ function getFirstActor(gameState) {
   }
 
   const players = validatePlayers(gameState.players);
+
   const inHand = getPlayersInHand(players);
 
   if (inHand.length < 2) {
     return null;
   }
 
-  const referenceSeat =
-    gameState.street === "preflop"
-      ? (
-          inHand.length === 2
-            ? gameState.dealerSeat
-            : gameState.bigBlindSeat
-        )
-      : gameState.dealerSeat;
+  let referenceSeat;
 
-  if (!Number.isInteger(referenceSeat)) {
+  if (gameState.street === "preflop") {
+    referenceSeat =
+      inHand.length === 2
+        ? gameState.dealerSeat
+        : gameState.bigBlindSeat;
+  } else {
+    referenceSeat = gameState.dealerSeat;
+  }
+
+  if (
+    !Number.isInteger(referenceSeat) ||
+    referenceSeat < 0 ||
+    referenceSeat > 5
+  ) {
     throw new Error("Posição de referência inválida.");
   }
 
-  return getNextActor(players, referenceSeat);
+  return getNextActor(
+    players,
+    referenceSeat
+  );
 }
 
 
@@ -154,8 +179,8 @@ function getActionOrder(gameState) {
   }
 
   const players = validatePlayers(gameState.players);
-  const order = [];
 
+  const order = [];
   let currentSeat = firstActor.seat;
 
   for (let i = 0; i < 6; i++) {
@@ -182,16 +207,25 @@ function getActionOrder(gameState) {
    06. JOGADORES QUE AINDA PRECISAM AGIR
 ========================================================= */
 
-function getPendingActors(gameState, currentUid = null) {
+function getPendingActors(
+  gameState,
+  currentUid = null
+) {
   if (
     !gameState ||
-    !Array.isArray(gameState.players)
+    !Array.isArray(gameState.players) ||
+    !gameState.betting
   ) {
     throw new Error("Estado da partida inválido.");
   }
 
   const players = validatePlayers(gameState.players);
-  const currentBet = gameState.currentBet || 0;
+
+  const currentBet = gameState.betting.currentBet;
+
+  if (!Number.isSafeInteger(currentBet) || currentBet < 0) {
+    throw new Error("Aposta atual inválida.");
+  }
 
   return players.filter(player => {
     if (!canPlayerAct(player)) {
@@ -202,7 +236,7 @@ function getPendingActors(gameState, currentUid = null) {
       return false;
     }
 
-    const bet = player.bet || 0;
+    const bet = player.bet ?? 0;
 
     return (
       player.acted !== true ||
@@ -219,41 +253,18 @@ function getPendingActors(gameState, currentUid = null) {
 function isTurnRoundComplete(gameState) {
   if (
     !gameState ||
-    !Array.isArray(gameState.players)
+    !gameState.betting
   ) {
-    throw new Error("Estado da partida inválido.");
+    throw new Error(
+      "Estado do Betting Engine ausente."
+    );
   }
 
-  const activePlayers = getPlayersInHand(
-    gameState.players
+  // O Betting Engine é a autoridade
+  // sobre a conclusão da rodada.
+  return isBettingRoundComplete(
+    gameState.betting
   );
-
-  if (activePlayers.length <= 1) {
-    return true;
-  }
-
-  const playersWhoCanAct =
-    gameState.players.filter(canPlayerAct);
-
-  if (playersWhoCanAct.length === 0) {
-    return true;
-  }
-
-  if (playersWhoCanAct.length === 1) {
-    const player = playersWhoCanAct[0];
-
-    return (
-      player.acted === true &&
-      (player.bet || 0) === gameState.currentBet
-    );
-  }
-
-  return playersWhoCanAct.every(player => {
-    return (
-      player.acted === true &&
-      (player.bet || 0) === gameState.currentBet
-    );
-  });
 }
 
 
@@ -264,7 +275,8 @@ function isTurnRoundComplete(gameState) {
 function advanceTurn(gameState) {
   if (
     !gameState ||
-    !Array.isArray(gameState.players)
+    !Array.isArray(gameState.players) ||
+    !gameState.betting
   ) {
     throw new Error("Estado da partida inválido.");
   }
@@ -286,9 +298,9 @@ function advanceTurn(gameState) {
     throw new Error("Jogador atual não encontrado.");
   }
 
-  const bettingComplete =
-    gameState.betting?.roundComplete === true ||
-    isTurnRoundComplete(gameState);
+  const bettingComplete = isTurnRoundComplete(
+    gameState
+  );
 
   if (bettingComplete) {
     return {
@@ -305,26 +317,28 @@ function advanceTurn(gameState) {
   );
 
   if (pending.length === 0) {
-    return {
-      ...gameState,
-      currentTurnUid: null,
-      currentTurnSeat: null,
-      bettingComplete: true
-    };
+    throw new Error(
+      "Inconsistência: o motor de apostas aguarda uma ação, mas não existe jogador pendente."
+    );
   }
 
+  const pendingUids = new Set(
+    pending.map(player => player.uid)
+  );
+
+  // Percorre a mesa completa, não apenas os pendentes.
+  // Assim funciona mesmo quando resta somente
+  // um jogador apto a agir.
   const nextPlayer = getNextActor(
-    pending,
-    currentPlayer.seat
+    gameState.players,
+    currentPlayer.seat,
+    player => pendingUids.has(player.uid)
   );
 
   if (!nextPlayer) {
-    return {
-      ...gameState,
-      currentTurnUid: null,
-      currentTurnSeat: null,
-      bettingComplete: true
-    };
+    throw new Error(
+      "Não foi possível encontrar o próximo jogador."
+    );
   }
 
   return {
@@ -341,6 +355,13 @@ function advanceTurn(gameState) {
 ========================================================= */
 
 function assignFirstTurn(gameState) {
+  if (
+    !gameState ||
+    !Array.isArray(gameState.players)
+  ) {
+    throw new Error("Estado da partida inválido.");
+  }
+
   const firstActor = getFirstActor(gameState);
 
   return {
@@ -360,6 +381,7 @@ function syncTurnWithBetting(gameState) {
   if (
     !gameState ||
     !gameState.betting ||
+    !gameState.betting.players ||
     !Array.isArray(gameState.players)
   ) {
     throw new Error(
@@ -380,6 +402,10 @@ function syncTurnWithBetting(gameState) {
 
     player.chips = financialPlayer.chips;
     player.bet = financialPlayer.bet;
+
+    player.totalContribution =
+      financialPlayer.totalContribution;
+
     player.folded = financialPlayer.folded;
     player.allIn = financialPlayer.allIn;
     player.sittingOut = financialPlayer.sittingOut;
