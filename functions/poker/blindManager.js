@@ -1,8 +1,19 @@
 
 /* =========================================================
    ROYAL FLUSH — BLIND MANAGER
-   Small Blind e Big Blind
+   Integração dos blinds ao Betting Engine
    Texas Hold'em
+========================================================= */
+
+const {
+  postBlind,
+  getActivePlayers,
+  isBettingRoundComplete
+} = require("./betting");
+
+
+/* =========================================================
+   01. VALIDAR VALORES DOS BLINDS
 ========================================================= */
 
 function validateBlindValues(smallBlind, bigBlind) {
@@ -16,111 +27,97 @@ function validateBlindValues(smallBlind, bigBlind) {
   }
 }
 
-function postPlayerBlind(player, blindAmount) {
-  if (!player || typeof player.uid !== "string") {
-    throw new Error("Jogador inválido para pagamento do blind.");
-  }
 
-  if (
-    !Number.isSafeInteger(player.chips) ||
-    player.chips < 0
-  ) {
-    throw new Error("Saldo inválido.");
-  }
+/* =========================================================
+   02. VALIDAR POSIÇÕES
+========================================================= */
 
-  if (
-    !Number.isSafeInteger(player.bet || 0) ||
-    (player.bet || 0) < 0
-  ) {
-    throw new Error("Aposta atual inválida.");
-  }
-
-  if (player.folded === true || player.sittingOut === true) {
-    throw new Error("Jogador não pode pagar o blind.");
-  }
-
-  const payment = Math.min(player.chips, blindAmount);
-
-  const remainingChips = player.chips - payment;
-
-  return {
-    ...player,
-
-    chips: remainingChips,
-    bet: (player.bet || 0) + payment,
-
-    allIn: remainingChips === 0,
-
-    acted: false
-  };
-}
-
-function postBlinds(players, positions, smallBlind, bigBlind) {
-  validateBlindValues(smallBlind, bigBlind);
-
-  if (!Array.isArray(players) || players.length < 2) {
-    throw new Error("Jogadores insuficientes para iniciar a mão.");
-  }
-
-  if (!positions || !positions.smallBlind || !positions.bigBlind) {
+function validatePositions(state, positions) {
+  if (!positions || typeof positions !== "object") {
     throw new Error("Posições dos blinds inválidas.");
   }
 
-  const smallBlindPlayer = players.find(
-    player => player.uid === positions.smallBlind
-  );
-
-  const bigBlindPlayer = players.find(
-    player => player.uid === positions.bigBlind
-  );
+  const smallBlindPlayer = state.players[positions.smallBlind];
+  const bigBlindPlayer = state.players[positions.bigBlind];
 
   if (!smallBlindPlayer || !bigBlindPlayer) {
-    throw new Error("Não foi possível localizar os jogadores dos blinds.");
+    throw new Error("Jogadores dos blinds não encontrados.");
   }
 
   if (smallBlindPlayer.uid === bigBlindPlayer.uid) {
-    throw new Error("Small Blind e Big Blind não podem ser o mesmo jogador.");
+    throw new Error("Os blinds precisam pertencer a jogadores diferentes.");
   }
 
-  let pot = 0;
-
-  const updatedPlayers = players.map(player => {
-    let updatedPlayer = { ...player };
-
-    if (player.uid === positions.smallBlind) {
-      updatedPlayer = postPlayerBlind(
-        updatedPlayer,
-        smallBlind
-      );
-
-      pot += updatedPlayer.bet - (player.bet || 0);
-    }
-
-    if (player.uid === positions.bigBlind) {
-      updatedPlayer = postPlayerBlind(
-        updatedPlayer,
-        bigBlind
-      );
-
-      pot += updatedPlayer.bet - (player.bet || 0);
-    }
-
-    return updatedPlayer;
-  });
-
-  const currentBet = Math.max(
-    ...updatedPlayers.map(player => player.bet || 0)
-  );
-
   return {
-    players: updatedPlayers,
-    pot,
-    currentBet
+    smallBlindPlayer,
+    bigBlindPlayer
   };
 }
 
+
+/* =========================================================
+   03. DISTRIBUIR BLINDS
+========================================================= */
+
+function postBlinds(state, positions, smallBlind, bigBlind) {
+  validateBlindValues(smallBlind, bigBlind);
+
+  if (!state || !state.players) {
+    throw new Error("Estado de apostas inválido.");
+  }
+
+  if (state.blindsPosted === true) {
+    throw new Error("Os blinds desta mão já foram pagos.");
+  }
+
+  validatePositions(state, positions);
+
+  // O Betting Engine realiza todos os descontos.
+  // Não descontamos fichas manualmente neste módulo.
+  const smallBlindPaid = postBlind(
+    state,
+    positions.smallBlind,
+    smallBlind
+  );
+
+  const bigBlindPaid = postBlind(
+    state,
+    positions.bigBlind,
+    bigBlind
+  );
+
+  state.blindsPosted = true;
+
+  state.smallBlindAmount = smallBlind;
+  state.bigBlindAmount = bigBlind;
+
+  state.smallBlindPaid = smallBlindPaid;
+  state.bigBlindPaid = bigBlindPaid;
+
+  state.roundComplete = isBettingRoundComplete(state);
+
+  return {
+    state,
+
+    smallBlindPaid,
+    bigBlindPaid,
+
+    pot: state.pot,
+    currentBet: state.currentBet,
+
+    activePlayers: getActivePlayers(state),
+
+    roundComplete: state.roundComplete
+  };
+}
+
+
+/* =========================================================
+   04. EXPORTAÇÕES
+========================================================= */
+
 module.exports = {
   validateBlindValues,
-  postPlayerBlind,
+  validatePositions,
   postBlinds
 };
