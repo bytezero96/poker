@@ -5,8 +5,16 @@
    Integração com Betting Engine
 ========================================================= */
 
+
+/* =========================================================
+   01. VALIDAÇÕES
+========================================================= */
+
 function validateAmount(amount, label = "Valor") {
-  if (!Number.isSafeInteger(amount) || amount < 0) {
+  if (
+    !Number.isSafeInteger(amount) ||
+    amount < 0
+  ) {
     throw new Error(`${label} inválido.`);
   }
 
@@ -14,7 +22,10 @@ function validateAmount(amount, label = "Valor") {
 }
 
 function validatePlayers(players) {
-  if (!Array.isArray(players) || players.length < 2) {
+  if (
+    !Array.isArray(players) ||
+    players.length < 2
+  ) {
     throw new Error("Lista de jogadores inválida.");
   }
 
@@ -47,23 +58,86 @@ function validatePlayers(players) {
   return true;
 }
 
+function validateBettingState(betting) {
+  if (
+    !betting ||
+    typeof betting !== "object" ||
+    !betting.players ||
+    typeof betting.players !== "object" ||
+    Array.isArray(betting.players)
+  ) {
+    throw new Error("Estado financeiro inválido.");
+  }
+
+  validateAmount(betting.pot, "Pote");
+  validateAmount(betting.currentBet, "Aposta atual");
+
+  for (const [uid, player] of Object.entries(betting.players)) {
+    if (
+      !player ||
+      typeof uid !== "string" ||
+      !uid.trim()
+    ) {
+      throw new Error("Jogador financeiro inválido.");
+    }
+
+    validateAmount(player.chips, "Saldo");
+    validateAmount(player.bet, "Aposta");
+
+    validateAmount(
+      player.totalContribution,
+      "Contribuição acumulada"
+    );
+  }
+
+  return true;
+}
+
+
 /* =========================================================
-   01. CALCULAR POTE
+   02. CALCULAR POTE DOS JOGADORES
 ========================================================= */
 
 function calculatePot(players) {
   validatePlayers(players);
 
-  return players.reduce((total, player) => {
+  const pot = players.reduce((total, player) => {
     return total +
       (player.bet || 0) +
       (player.totalContribution || 0);
   }, 0);
+
+  return validateAmount(pot, "Pote calculado");
 }
 
+
 /* =========================================================
-   02. RECOLHER APOSTAS DA RODADA
+   03. CALCULAR POTE DO BETTING ENGINE
 ========================================================= */
+
+function calculateBettingPot(betting) {
+  validateBettingState(betting);
+
+  const pot = Object.values(betting.players).reduce(
+    (total, player) => {
+      return total +
+        player.bet +
+        player.totalContribution;
+    },
+    0
+  );
+
+  return validateAmount(pot, "Pote financeiro calculado");
+}
+
+
+/* =========================================================
+   04. RECOLHER APOSTAS DA RODADA
+========================================================= */
+
+// Função auxiliar para listas isoladas de jogadores.
+// No fluxo integrado, use roundManager.js para consolidar
+// as apostas no estado financeiro oficial.
 
 function collectStreetBets(players) {
   validatePlayers(players);
@@ -84,11 +158,12 @@ function collectStreetBets(players) {
   };
 }
 
+
 /* =========================================================
-   03. CONFERIR CONSISTÊNCIA DO POTE
+   05. CONFERIR POTE DOS JOGADORES
 ========================================================= */
 
-function verifyPot(gameState) {
+function verifyPlayerPot(gameState) {
   if (
     !gameState ||
     !Array.isArray(gameState.players)
@@ -107,20 +182,64 @@ function verifyPot(gameState) {
     );
   }
 
+  return calculatedPot;
+}
+
+
+/* =========================================================
+   06. CONFERIR ESTADO FINANCEIRO COMPLETO
+========================================================= */
+
+function verifyPot(gameState) {
+  if (
+    !gameState ||
+    !Array.isArray(gameState.players) ||
+    !gameState.betting
+  ) {
+    throw new Error("Estado completo da partida inválido.");
+  }
+
+  const playerPot = verifyPlayerPot(gameState);
+
+  const bettingPot = calculateBettingPot(
+    gameState.betting
+  );
+
+  if (playerPot !== bettingPot) {
+    throw new Error(
+      `Divergência entre jogadores e Betting Engine: ${playerPot} / ${bettingPot}.`
+    );
+  }
+
+  if (gameState.betting.pot !== bettingPot) {
+    throw new Error(
+      `Divergência no pote do Betting Engine: calculado ${bettingPot}, registrado ${gameState.betting.pot}.`
+    );
+  }
+
   return {
     valid: true,
-    pot: calculatedPot
+    pot: bettingPot,
+    playerPot,
+    bettingPot
   };
 }
 
+
 /* =========================================================
-   04. EXPORTAÇÕES
+   07. EXPORTAÇÕES
 ========================================================= */
 
 module.exports = {
   validateAmount,
   validatePlayers,
+  validateBettingState,
+
   calculatePot,
+  calculateBettingPot,
+
   collectStreetBets,
+
+  verifyPlayerPot,
   verifyPot
 };
