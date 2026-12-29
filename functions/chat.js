@@ -2,6 +2,7 @@
 /* =========================================================
    ROYAL FLUSH — SERVER CHAT
    Cloud Functions + Firebase Realtime Database
+   Proteção contra spam
 ========================================================= */
 
 const admin = require("firebase-admin");
@@ -13,9 +14,86 @@ const {
 
 const db = admin.database();
 
+const CHAT_LIMITS = {
+  cooldownMs: 2000,
+  windowMs: 60000,
+  maxMessages: 8
+};
+
 
 /* =========================================================
-   ENVIAR MENSAGEM NA SALA
+   VALIDAR IDENTIFICADOR DA SALA
+========================================================= */
+
+function validateRoomId(roomId) {
+  if (
+    typeof roomId !== "string" ||
+    !roomId.trim() ||
+    /[.#$\[\]/]/.test(roomId)
+  ) {
+    throw new HttpsError(
+      "invalid-argument",
+      "ID da sala inválido."
+    );
+  }
+
+  return roomId.trim();
+}
+
+
+/* =========================================================
+   LIMITAR FREQUÊNCIA DE MENSAGENS
+========================================================= */
+
+async function checkChatRateLimit(roomId, uid) {
+  const rateRef = db.ref(
+    `chatRateLimits/${roomId}/${uid}`
+  );
+
+  const now = Date.now();
+
+  const transaction = await rateRef.transaction((current) => {
+    const data = current || {
+      windowStartedAt: now,
+      count: 0,
+      lastMessageAt: 0
+    };
+
+    let windowStartedAt = Number(data.windowStartedAt) || now;
+    let count = Number(data.count) || 0;
+    const lastMessageAt = Number(data.lastMessageAt) || 0;
+
+    if (now - lastMessageAt < CHAT_LIMITS.cooldownMs) {
+      return;
+    }
+
+    if (now - windowStartedAt >= CHAT_LIMITS.windowMs) {
+      windowStartedAt = now;
+      count = 0;
+    }
+
+    if (count >= CHAT_LIMITS.maxMessages) {
+      return;
+    }
+
+    return {
+      windowStartedAt,
+      count: count + 1,
+      lastMessageAt: now
+    };
+  });
+
+  if (!transaction.committed) {
+    throw new HttpsError(
+      "resource-exhausted",
+      "Aguarde um pouco antes de enviar outra mensagem."
+    );
+  }
+}
+
+
+/* =========================================================
+   ENVIAR MENSAGEM
 ========================================================= */
 
 exports.sendRoomMessage = onCall(
@@ -34,22 +112,9 @@ exports.sendRoomMessage = onCall(
 
     const uid = request.auth.uid;
 
-    // 02. Validar dados
-    const roomId = request.data?.roomId;
+    // 02. Validar entrada
+    const roomId = validateRoomId(request.data?.roomId);
     const message = request.data?.message;
-
-    if (
-      typeof roomId !== "string" ||
-      !roomId.trim() ||
-      roomId.includes("/") ||
-      roomId === "." ||
-      roomId === ".."
-    ) {
-      throw new HttpsError(
-        "invalid-argument",
-        "ID da sala inválido."
-      );
-    }
 
     if (typeof message !== "string") {
       throw new HttpsError(
@@ -67,9 +132,8 @@ exports.sendRoomMessage = onCall(
       );
     }
 
-    // 03. Verificar se o jogador pertence à sala
-    const roomRef = db.ref(`rooms/${roomId.trim()}`);
-
+    // 03. Verificar sala e participação
+    const roomRef = db.ref(`rooms/${roomId}`);
     const roomSnapshot = await roomRef.get();
 
     if (!roomSnapshot.exists()) {
@@ -80,7 +144,6 @@ exports.sendRoomMessage = onCall(
     }
 
     const room = roomSnapshot.val();
-
     const player = room.players?.[uid];
 
     if (!player) {
@@ -100,7 +163,10 @@ exports.sendRoomMessage = onCall(
       );
     }
 
-    // 04. Preparar mensagem
+    // 04. Aplicar limite de frequência
+    await checkChatRateLimit(roomId, uid);
+
+    // 05. Criar mensagem
     const messageRef = roomRef.child("chat").push();
 
     const chatMessage = {
@@ -110,7 +176,7 @@ exports.sendRoomMessage = onCall(
       createdAt: admin.database.ServerValue.TIMESTAMP
     };
 
-    // 05. Gravar no servidor
+    // 06. Gravar mensagem
     await messageRef.set(chatMessage);
 
     return {
