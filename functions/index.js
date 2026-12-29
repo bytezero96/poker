@@ -662,3 +662,4 @@ exports.leaveRoom = onCall(
 
   }
 );
+exports.sendRoomMessage = require("./chat").sendRoomMessage;
