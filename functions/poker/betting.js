@@ -82,6 +82,7 @@ function validateState(state) {
   }
 
   validateAmount(state.currentBet, "Aposta atual");
+  validateAmount(state.bringIn, "Aposta nominal de entrada");
   validateAmount(state.minRaise, "Aumento mínimo");
   validateAmount(state.pot, "Pote");
 
@@ -131,7 +132,9 @@ function validateState(state) {
       player.bet + player.totalContribution;
 
     if (!Number.isSafeInteger(calculatedPot)) {
-      throw new Error("Valor total do pote excede o limite seguro.");
+      throw new Error(
+        "Valor total do pote excede o limite seguro."
+      );
     }
 
     highestBet = Math.max(highestBet, player.bet);
@@ -143,9 +146,24 @@ function validateState(state) {
     );
   }
 
-  if (highestBet !== state.currentBet) {
+  /*
+   * A aposta atual pode ser maior que a maior
+   * contribuição efetiva quando existe um bring-in.
+   *
+   * Exemplo:
+   * Big blind nominal: 200
+   * Big blind efetivamente pago: 50
+   * Current bet: 200
+   */
+
+  const expectedCurrentBet = Math.max(
+    highestBet,
+    state.bringIn
+  );
+
+  if (expectedCurrentBet !== state.currentBet) {
     throw new Error(
-      "A aposta atual não corresponde à maior aposta da rodada."
+      "A aposta atual não corresponde às contribuições e ao bring-in."
     );
   }
 
@@ -191,6 +209,7 @@ function createBettingState(
 
   const state = {
     currentBet: 0,
+    bringIn: 0,
     minRaise: bigBlind,
     pot: 0,
     roundComplete: false,
@@ -303,8 +322,14 @@ function contribute(state, player, amount) {
     throw new Error("Valor do pote excede o limite seguro.");
   }
 
+  const newBet = player.bet + amount;
+
+  if (!Number.isSafeInteger(newBet)) {
+    throw new Error("Valor da aposta excede o limite seguro.");
+  }
+
   player.chips -= amount;
-  player.bet += amount;
+  player.bet = newBet;
 
   state.pot = newPot;
 
@@ -354,7 +379,8 @@ function postBlind(state, uid, amount) {
 
   state.currentBet = Math.max(
     state.currentBet,
-    player.bet
+    player.bet,
+    state.bringIn
   );
 
   validateState(state);
@@ -498,10 +524,6 @@ function applyAction(
 
   switch (action) {
 
-    /* -----------------------------------------
-       FOLD
-    ----------------------------------------- */
-
     case "fold": {
       if (amount !== 0) {
         throw new Error(
@@ -515,11 +537,6 @@ function applyAction(
 
       break;
     }
-
-
-    /* -----------------------------------------
-       CHECK
-    ----------------------------------------- */
 
     case "check": {
       if (amount !== 0) {
@@ -539,11 +556,6 @@ function applyAction(
 
       break;
     }
-
-
-    /* -----------------------------------------
-       CALL
-    ----------------------------------------- */
 
     case "call": {
       if (amount !== 0) {
@@ -569,13 +581,6 @@ function applyAction(
 
       break;
     }
-
-
-    /* -----------------------------------------
-       RAISE
-       amount = fichas adicionais colocadas
-       nesta ação, incluindo o call.
-    ----------------------------------------- */
 
     case "raise": {
       if (amount <= 0 || amount > player.chips) {
@@ -617,7 +622,10 @@ function applyAction(
         amount
       );
 
-      state.currentBet = player.bet;
+      state.currentBet = Math.max(
+        player.bet,
+        state.bringIn
+      );
 
       player.acted = true;
       player.canRaise = false;
@@ -630,11 +638,6 @@ function applyAction(
 
       break;
     }
-
-
-    /* -----------------------------------------
-       ALL-IN
-    ----------------------------------------- */
 
     case "all-in": {
       if (amount !== 0) {
