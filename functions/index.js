@@ -2,7 +2,6 @@
 /* =========================================================
    ROYAL FLUSH — MULTIPLAYER BACKEND
    Firebase Cloud Functions
-   Backend principal do jogo
 ========================================================= */
 
 const admin = require("firebase-admin");
@@ -14,18 +13,17 @@ const {
 
 
 /* =========================================================
-   01. INICIALIZAÇÃO DO FIREBASE ADMIN
+   01. FIREBASE ADMIN
 ========================================================= */
 
 admin.initializeApp();
 
 const db = admin.firestore();
-
 const realtimeDb = admin.database();
 
 
 /* =========================================================
-   02. CONFIGURAÇÕES GERAIS
+   02. CONFIGURAÇÕES
 ========================================================= */
 
 const CONFIG = {
@@ -33,19 +31,19 @@ const CONFIG = {
   SMALL_BLIND: 100,
   BIG_BLIND: 200,
   TURN_SECONDS: 20,
-  VERSION: "1.0.0"
+  VERSION: "1.0.1"
 };
 
 
 /* =========================================================
-   03. VALIDAÇÃO DE AUTENTICAÇÃO
+   03. AUTENTICAÇÃO
 ========================================================= */
 
 function requireAuthentication(request) {
   if (!request.auth) {
     throw new HttpsError(
       "unauthenticated",
-      "Você precisa estar autenticado para acessar o Royal Flush."
+      "Faça login para continuar."
     );
   }
 
@@ -54,90 +52,103 @@ function requireAuthentication(request) {
 
 
 /* =========================================================
-   04. VERIFICAÇÃO DO PERFIL
+   04. PERFIL DO JOGADOR
 ========================================================= */
 
 async function getAuthenticatedPlayer(uid) {
   const playerRef = db.collection("players").doc(uid);
 
-  const playerSnapshot = await playerRef.get();
+  const snapshot = await playerRef.get();
 
-  if (!playerSnapshot.exists) {
+  if (!snapshot.exists) {
     throw new HttpsError(
       "not-found",
       "Perfil do jogador não encontrado."
     );
   }
 
-  const player = playerSnapshot.data();
+  const player = snapshot.data();
 
   return {
     uid,
     displayName: player.displayName || "Jogador",
-    avatar: player.avatar || null,
-    chips: Number(player.chips) || 0
+    avatar: player.avatar || null
   };
 }
 
 
 /* =========================================================
-   05. TESTE DE CONEXÃO DO BACKEND
+   05. STATUS DO MULTIPLAYER
 ========================================================= */
 
-exports.multiplayerStatus = onCall(async (request) => {
+exports.multiplayerStatus = onCall(
+  { region: "us-central1" },
+  async (request) => {
 
-  const uid = requireAuthentication(request);
+    const uid = requireAuthentication(request);
 
-  const player = await getAuthenticatedPlayer(uid);
-
-  return {
-    success: true,
-    service: "Royal Flush Multiplayer",
-    version: CONFIG.VERSION,
-    authenticated: true,
-    player: {
-      uid: player.uid,
-      displayName: player.displayName
-    },
-    configuration: {
-      maxPlayers: CONFIG.MAX_PLAYERS,
-      smallBlind: CONFIG.SMALL_BLIND,
-      bigBlind: CONFIG.BIG_BLIND,
-      turnSeconds: CONFIG.TURN_SECONDS
-    },
-    timestamp: Date.now()
-  };
-
-});
-
-
-/* =========================================================
-   06. CONEXÃO COM OS BANCOS
-========================================================= */
-
-exports.multiplayerDatabaseStatus = onCall(async (request) => {
-
-  requireAuthentication(request);
-
-  try {
-
-    const databaseUrl = realtimeDb.ref(".info/connected");
-
-    const snapshot = await databaseUrl.once("value");
+    const player = await getAuthenticatedPlayer(uid);
 
     return {
       success: true,
-      realtimeDatabaseAvailable: snapshot.val() === true,
-      firestoreAvailable: true
+      service: "Royal Flush Multiplayer",
+      version: CONFIG.VERSION,
+
+      player: {
+        uid: player.uid,
+        displayName: player.displayName,
+        avatar: player.avatar
+      },
+
+      configuration: {
+        maxPlayers: CONFIG.MAX_PLAYERS,
+        smallBlind: CONFIG.SMALL_BLIND,
+        bigBlind: CONFIG.BIG_BLIND,
+        turnSeconds: CONFIG.TURN_SECONDS
+      },
+
+      timestamp: Date.now()
     };
 
-  } catch (error) {
+  }
+);
 
-    throw new HttpsError(
-      "unavailable",
-      "Não foi possível verificar a conexão com o banco de dados."
-    );
+
+/* =========================================================
+   06. STATUS DOS BANCOS
+========================================================= */
+
+exports.multiplayerDatabaseStatus = onCall(
+  { region: "us-central1" },
+  async (request) => {
+
+    requireAuthentication(request);
+
+    try {
+
+      await db.collection("players").limit(1).get();
+
+      await realtimeDb.ref("system/health").get();
+
+      return {
+        success: true,
+        firestoreAvailable: true,
+        realtimeDatabaseAvailable: true
+      };
+
+    } catch (error) {
+
+      console.error(
+        "[Royal Flush] Database status error:",
+        error
+      );
+
+      throw new HttpsError(
+        "unavailable",
+        "Não foi possível verificar os bancos de dados."
+      );
+
+    }
 
   }
-
-});
+);
