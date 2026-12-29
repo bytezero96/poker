@@ -19,10 +19,7 @@ const ACTIONS = [
 ========================================================= */
 
 function validateAmount(value, label = "Valor") {
-  if (
-    !Number.isSafeInteger(value) ||
-    value < 0
-  ) {
+  if (!Number.isSafeInteger(value) || value < 0) {
     throw new Error(`${label} inválido.`);
   }
 
@@ -43,6 +40,8 @@ function validatePlayer(player) {
   ) {
     throw new Error("Estado financeiro do jogador inválido.");
   }
+
+  return true;
 }
 
 function validateState(state) {
@@ -50,7 +49,8 @@ function validateState(state) {
     !state ||
     typeof state !== "object" ||
     !state.players ||
-    typeof state.players !== "object"
+    typeof state.players !== "object" ||
+    Array.isArray(state.players)
   ) {
     throw new Error("Estado de apostas inválido.");
   }
@@ -59,8 +59,24 @@ function validateState(state) {
   validateAmount(state.minRaise, "Aumento mínimo");
   validateAmount(state.pot, "Pote");
 
-  for (const player of Object.values(state.players)) {
+  if (state.minRaise <= 0) {
+    throw new Error("Aumento mínimo inválido.");
+  }
+
+  const uids = new Set();
+
+  for (const [uid, player] of Object.entries(state.players)) {
     validatePlayer(player);
+
+    if (uid !== player.uid) {
+      throw new Error("Identificador de jogador inconsistente.");
+    }
+
+    if (uids.has(uid)) {
+      throw new Error("Jogadores duplicados.");
+    }
+
+    uids.add(uid);
   }
 
   return true;
@@ -83,7 +99,11 @@ function createBettingState(
     throw new Error("Configuração de blinds inválida.");
   }
 
-  if (!Array.isArray(players) || players.length < 2 || players.length > 6) {
+  if (
+    !Array.isArray(players) ||
+    players.length < 2 ||
+    players.length > 6
+  ) {
     throw new Error("A mesa precisa ter entre 2 e 6 jogadores.");
   }
 
@@ -92,6 +112,7 @@ function createBettingState(
     minRaise: bigBlind,
     pot: 0,
     roundComplete: false,
+    currentTurnUid: null,
     players: {}
   };
 
@@ -104,32 +125,27 @@ function createBettingState(
       throw new Error("Jogador inválido.");
     }
 
-    if (state.players[player.uid]) {
+    if (Object.prototype.hasOwnProperty.call(state.players, player.uid)) {
       throw new Error("Jogadores duplicados.");
     }
 
     const chips = validateAmount(player.chips, "Fichas");
-    const bet = validateAmount(player.bet || 0, "Aposta");
+    const bet = validateAmount(player.bet ?? 0, "Aposta");
     const totalContribution = validateAmount(
-      player.totalContribution || 0,
+      player.totalContribution ?? 0,
       "Contribuição acumulada"
     );
 
     state.players[player.uid] = {
       ...player,
-
       uid: player.uid,
       chips,
       bet,
       totalContribution,
-
       folded: player.folded === true,
       allIn: chips === 0 || player.allIn === true,
       sittingOut: player.sittingOut === true,
-
       acted: player.acted === true,
-
-      // Direito de aumentar a aposta.
       canRaise: player.canRaise !== false
     };
 
@@ -140,6 +156,8 @@ function createBettingState(
       bet
     );
   }
+
+  validateState(state);
 
   return state;
 }
@@ -154,6 +172,10 @@ function contribute(state, player, amount) {
 
   if (amount > player.chips) {
     throw new Error("Fichas insuficientes.");
+  }
+
+  if (player.folded || player.sittingOut || player.allIn) {
+    throw new Error("Jogador não pode contribuir.");
   }
 
   player.chips -= amount;
@@ -175,7 +197,6 @@ function contribute(state, player, amount) {
 
 function postBlind(state, uid, amount) {
   validateState(state);
-
   validateAmount(amount, "Blind");
 
   if (amount <= 0) {
@@ -200,7 +221,14 @@ function postBlind(state, uid, amount) {
     throw new Error("Jogador não pode pagar o blind.");
   }
 
-  const paid = contribute(state, player, amount);
+  // O jogador paga apenas o que possui.
+  // Se não conseguir pagar o blind integral,
+  // fica automaticamente all-in.
+  const paid = contribute(
+    state,
+    player,
+    Math.min(amount, player.chips)
+  );
 
   state.currentBet = Math.max(
     state.currentBet,
@@ -240,21 +268,35 @@ function isBettingRoundComplete(state) {
   const active = getActivePlayers(state);
   const canAct = getPlayersWhoCanAct(state);
 
-  // Apenas um jogador permanece na mão.
+  // Um único jogador restante vence a mão.
   if (active.length <= 1) {
     return true;
   }
 
-  // Ninguém mais pode realizar ações.
-  if (canAct.length <= 1) {
+  // Se ninguém pode agir, a rodada terminou.
+  if (canAct.length === 0) {
     return true;
   }
 
-  // Todos os jogadores que podem agir
-  // já responderam à aposta atual.
+  // Se apenas um jogador pode agir,
+  // ele ainda precisa responder caso esteja
+  // enfrentando uma aposta maior.
+  if (canAct.length === 1) {
+    const player = canAct[0];
+
+    return (
+      player.acted &&
+      player.bet === state.currentBet
+    );
+  }
+
+  // Todos os jogadores capazes de agir
+  // precisam ter respondido à aposta atual.
   return canAct.every(player => {
-    return player.acted &&
-      player.bet === state.currentBet;
+    return (
+      player.acted &&
+      player.bet === state.currentBet
+    );
   });
 }
 
@@ -269,7 +311,8 @@ function reopenBetting(state, actingUid) {
       player.uid !== actingUid &&
       !player.folded &&
       !player.allIn &&
-      !player.sittingOut
+      !player.sittingOut &&
+      player.chips > 0
     ) {
       player.acted = false;
       player.canRaise = true;
@@ -300,7 +343,8 @@ function applyAction(state, uid, action, amount = 0) {
   if (
     player.folded ||
     player.allIn ||
-    player.sittingOut
+    player.sittingOut ||
+    player.chips <= 0
   ) {
     throw new Error("Jogador não pode agir.");
   }
@@ -309,8 +353,6 @@ function applyAction(state, uid, action, amount = 0) {
     throw new Error("A rodada de apostas já terminou.");
   }
 
-  // Se o motor de turnos já definiu o jogador atual,
-  // somente ele poderá realizar uma ação.
   if (
     state.currentTurnUid &&
     state.currentTurnUid !== uid
@@ -368,8 +410,6 @@ function applyAction(state, uid, action, amount = 0) {
         );
       }
 
-      // Se não tiver fichas suficientes,
-      // o jogador realiza um call parcial e fica all-in.
       paid = contribute(
         state,
         player,
@@ -385,7 +425,7 @@ function applyAction(state, uid, action, amount = 0) {
     /* -----------------------------------------
        RAISE
        amount = fichas adicionais colocadas
-       nesta ação, além da aposta já realizada.
+       nesta ação.
     ----------------------------------------- */
 
     case "raise": {
@@ -413,8 +453,6 @@ function applyAction(state, uid, action, amount = 0) {
 
       const isAllIn = amount === player.chips;
 
-      // Um aumento inferior ao mínimo só é permitido
-      // quando o jogador coloca todas as fichas.
       if (
         raiseSize < state.minRaise &&
         !isAllIn
@@ -424,16 +462,20 @@ function applyAction(state, uid, action, amount = 0) {
         );
       }
 
-      paid = contribute(state, player, amount);
+      const previousMinRaise = state.minRaise;
+
+      paid = contribute(
+        state,
+        player,
+        amount
+      );
 
       state.currentBet = player.bet;
 
       player.acted = true;
       player.canRaise = false;
 
-      // Somente um aumento completo reabre
-      // o direito de aumentar dos adversários.
-      if (raiseSize >= state.minRaise) {
+      if (raiseSize >= previousMinRaise) {
         state.minRaise = raiseSize;
 
         reopenBetting(state, uid);
@@ -452,6 +494,7 @@ function applyAction(state, uid, action, amount = 0) {
       }
 
       const previousBet = state.currentBet;
+      const previousMinRaise = state.minRaise;
 
       paid = contribute(
         state,
@@ -464,9 +507,7 @@ function applyAction(state, uid, action, amount = 0) {
 
         state.currentBet = player.bet;
 
-        // Um all-in só reabre as apostas
-        // quando representa um aumento completo.
-        if (raiseSize >= state.minRaise) {
+        if (raiseSize >= previousMinRaise) {
           state.minRaise = raiseSize;
 
           reopenBetting(state, uid);
