@@ -19,36 +19,115 @@ function validateHandState(handState) {
   if (
     !handState ||
     typeof handState !== "object" ||
-    !Array.isArray(handState.players) ||
-    handState.players.length < 2 ||
-    handState.players.length > 6
+    Array.isArray(handState)
   ) {
     throw new Error("Estado da mão inválido.");
   }
 
   if (
-    !handState.handId ||
-    !Array.isArray(handState.communityCards)
+    typeof handState.handId !== "string" ||
+    handState.handId.trim().length === 0
   ) {
-    throw new Error("Informações da mão incompletas.");
+    throw new Error("Identificador da mão inválido.");
   }
 
-  const uids = new Set();
+  if (
+    !Array.isArray(handState.players) ||
+    handState.players.length < 2 ||
+    handState.players.length > 6
+  ) {
+    throw new Error(
+      "A mão precisa ter entre 2 e 6 jogadores."
+    );
+  }
+
+  if (!Array.isArray(handState.communityCards)) {
+    throw new Error("Cartas comunitárias inválidas.");
+  }
+
+  if (
+    !Array.isArray(handState.burnedCards)
+  ) {
+    throw new Error("Cartas queimadas inválidas.");
+  }
+
+  if (
+    !["active", "showdown", "finished"].includes(
+      handState.status
+    )
+  ) {
+    throw new Error("Status da mão inválido.");
+  }
+
+  if (
+    !["preflop", "flop", "turn", "river", "showdown", "finished"].includes(
+      handState.street
+    )
+  ) {
+    throw new Error("Etapa da mão inválida.");
+  }
+
+  const playerIds = new Set();
+  const seats = new Set();
 
   for (const player of handState.players) {
     if (
       !player ||
       typeof player.uid !== "string" ||
-      !player.uid.trim()
+      player.uid.trim().length === 0
     ) {
-      throw new Error("Jogador inválido no estado da mão.");
+      throw new Error("Jogador com identificador inválido.");
     }
 
-    if (uids.has(player.uid)) {
+    if (playerIds.has(player.uid)) {
       throw new Error("Jogadores duplicados na mão.");
     }
 
-    uids.add(player.uid);
+    playerIds.add(player.uid);
+
+    if (
+      !Number.isInteger(player.seat) ||
+      player.seat < 0 ||
+      player.seat > 5
+    ) {
+      throw new Error("Assento de jogador inválido.");
+    }
+
+    if (seats.has(player.seat)) {
+      throw new Error("Existem jogadores no mesmo assento.");
+    }
+
+    seats.add(player.seat);
+
+    if (
+      !Number.isSafeInteger(player.chips) ||
+      player.chips < 0
+    ) {
+      throw new Error("Saldo de jogador inválido.");
+    }
+
+    if (
+      !Number.isSafeInteger(player.bet) ||
+      player.bet < 0
+    ) {
+      throw new Error("Aposta do jogador inválida.");
+    }
+
+    if (
+      !Number.isSafeInteger(player.totalContribution) ||
+      player.totalContribution < 0
+    ) {
+      throw new Error("Contribuição do jogador inválida.");
+    }
+
+    if (
+      typeof player.folded !== "boolean" ||
+      typeof player.allIn !== "boolean" ||
+      typeof player.sittingOut !== "boolean" ||
+      typeof player.acted !== "boolean"
+    ) {
+      throw new Error("Estado de jogador inválido.");
+    }
   }
 
   return true;
@@ -56,13 +135,17 @@ function validateHandState(handState) {
 
 
 /* =========================================================
-   02. CRIAR ESTADO FINANCEIRO
+   02. CRIAR ESTADO GERAL DO JOGO
 ========================================================= */
 
-function createGameState(handState, smallBlind = 100, bigBlind = 200) {
+function createGameState(
+  handState,
+  smallBlind = 100,
+  bigBlind = 200
+) {
   validateHandState(handState);
 
-  const bettingState = createBettingState(
+  const betting = createBettingState(
     handState.players,
     smallBlind,
     bigBlind
@@ -71,7 +154,15 @@ function createGameState(handState, smallBlind = 100, bigBlind = 200) {
   const gameState = {
     ...handState,
 
-    betting: bettingState
+    betting,
+
+    pot: betting.pot,
+    currentBet: betting.currentBet,
+
+    currentTurnUid: null,
+    currentTurnSeat: null,
+
+    bettingComplete: false
   };
 
   validateGameState(gameState);
@@ -81,40 +172,145 @@ function createGameState(handState, smallBlind = 100, bigBlind = 200) {
 
 
 /* =========================================================
-   03. VALIDAR ESTADO COMPLETO
+   03. VALIDAR ESTADO GERAL
 ========================================================= */
 
 function validateGameState(gameState) {
   if (
     !gameState ||
-    !Array.isArray(gameState.players) ||
-    !gameState.betting
+    typeof gameState !== "object" ||
+    Array.isArray(gameState)
   ) {
-    throw new Error("Estado completo da partida inválido.");
+    throw new Error("Estado geral do jogo inválido.");
   }
 
   validateHandState(gameState);
 
+  if (
+    !gameState.betting ||
+    typeof gameState.betting !== "object"
+  ) {
+    throw new Error("Motor de apostas ausente.");
+  }
+
   validateState(gameState.betting);
 
-  for (const player of gameState.players) {
-    const financialPlayer =
-      gameState.betting.players[player.uid];
+  if (
+    !Number.isSafeInteger(gameState.pot) ||
+    gameState.pot < 0
+  ) {
+    throw new Error("Pote geral inválido.");
+  }
 
-    if (!financialPlayer) {
+  if (
+    gameState.pot !== gameState.betting.pot
+  ) {
+    throw new Error(
+      "O pote geral diverge do motor de apostas."
+    );
+  }
+
+  if (
+    !Number.isSafeInteger(gameState.currentBet) ||
+    gameState.currentBet < 0 ||
+    gameState.currentBet !== gameState.betting.currentBet
+  ) {
+    throw new Error(
+      "A aposta atual diverge do motor de apostas."
+    );
+  }
+
+  if (
+    typeof gameState.bettingComplete !== "boolean"
+  ) {
+    throw new Error("Estado de conclusão das apostas inválido.");
+  }
+
+  if (
+    gameState.betting.roundComplete !==
+    gameState.bettingComplete
+  ) {
+    throw new Error(
+      "Estado de conclusão inconsistente entre os motores."
+    );
+  }
+
+  if (
+    gameState.currentTurnUid !== null &&
+    typeof gameState.currentTurnUid !== "string"
+  ) {
+    throw new Error("Identificador do turno inválido.");
+  }
+
+  if (
+    gameState.currentTurnSeat !== null &&
+    (
+      !Number.isInteger(gameState.currentTurnSeat) ||
+      gameState.currentTurnSeat < 0 ||
+      gameState.currentTurnSeat > 5
+    )
+  ) {
+    throw new Error("Assento do turno inválido.");
+  }
+
+  if (
+    gameState.currentTurnUid === null &&
+    gameState.currentTurnSeat !== null
+  ) {
+    throw new Error(
+      "Existe um assento de turno sem jogador ativo."
+    );
+  }
+
+  if (
+    gameState.currentTurnUid !== null &&
+    gameState.betting.currentTurnUid !== null &&
+    gameState.currentTurnUid !== gameState.betting.currentTurnUid
+  ) {
+    throw new Error(
+      "O jogador do turno diverge do motor de apostas."
+    );
+  }
+
+  const bettingPlayers = gameState.betting.players;
+
+  for (const player of gameState.players) {
+    const bettingPlayer = bettingPlayers[player.uid];
+
+    if (!bettingPlayer) {
       throw new Error(
-        `Estado financeiro ausente para ${player.uid}.`
+        `Jogador ${player.uid} ausente no motor de apostas.`
       );
     }
 
-    if (
-      player.chips !== financialPlayer.chips ||
-      player.bet !== financialPlayer.bet ||
-      player.totalContribution !== financialPlayer.totalContribution
-    ) {
-      throw new Error(
-        `Divergência financeira no jogador ${player.uid}.`
-      );
+    const financialFields = [
+      "chips",
+      "bet",
+      "totalContribution"
+    ];
+
+    for (const field of financialFields) {
+      if (player[field] !== bettingPlayer[field]) {
+        throw new Error(
+          `Divergência financeira em ${field} para ${player.uid}.`
+        );
+      }
+    }
+
+    const stateFields = [
+      "folded",
+      "allIn",
+      "sittingOut",
+      "acted",
+      "canRaise"
+    ];
+
+    for (const field of stateFields) {
+      if (player[field] !== bettingPlayer[field]) {
+        throw new Error(
+          `Divergência em ${field} para ${player.uid}.`
+        );
+      }
     }
   }
 
@@ -123,7 +319,7 @@ function validateGameState(gameState) {
 
 
 /* =========================================================
-   04. SINCRONIZAR FINANÇAS
+   04. SINCRONIZAR ESTADO FINANCEIRO
 ========================================================= */
 
 function syncFinancialState(gameState) {
@@ -132,33 +328,34 @@ function syncFinancialState(gameState) {
     !gameState.betting ||
     !Array.isArray(gameState.players)
   ) {
-    throw new Error("Não foi possível sincronizar as finanças.");
+    throw new Error(
+      "Não foi possível sincronizar o estado financeiro."
+    );
   }
 
   for (const player of gameState.players) {
-    const financialPlayer =
-      gameState.betting.players[player.uid];
+    const bettingPlayer = gameState.betting.players[player.uid];
 
-    if (!financialPlayer) {
+    if (!bettingPlayer) {
       throw new Error(
-        `Jogador financeiro não encontrado: ${player.uid}.`
+        `Jogador ${player.uid} não encontrado no motor de apostas.`
       );
     }
 
-    player.chips = financialPlayer.chips;
-    player.bet = financialPlayer.bet;
-    player.totalContribution =
-      financialPlayer.totalContribution;
+    player.chips = bettingPlayer.chips;
+    player.bet = bettingPlayer.bet;
+    player.totalContribution = bettingPlayer.totalContribution;
 
-    player.folded = financialPlayer.folded;
-    player.allIn = financialPlayer.allIn;
-    player.sittingOut = financialPlayer.sittingOut;
-    player.acted = financialPlayer.acted;
-    player.canRaise = financialPlayer.canRaise;
+    player.folded = bettingPlayer.folded;
+    player.allIn = bettingPlayer.allIn;
+    player.sittingOut = bettingPlayer.sittingOut;
+    player.acted = bettingPlayer.acted;
+    player.canRaise = bettingPlayer.canRaise;
   }
 
   gameState.pot = gameState.betting.pot;
   gameState.currentBet = gameState.betting.currentBet;
+
   gameState.bettingComplete =
     gameState.betting.roundComplete;
 
@@ -171,22 +368,21 @@ function syncFinancialState(gameState) {
 ========================================================= */
 
 function applyFinancialChanges(gameState, callback) {
-  validateGameState(gameState);
-
   if (typeof callback !== "function") {
-    throw new Error("Operação financeira inválida.");
+    throw new Error(
+      "A operação financeira precisa ser uma função."
+    );
   }
 
-  const result = callback(gameState.betting);
+  validateGameState(gameState);
+
+  callback(gameState.betting);
 
   syncFinancialState(gameState);
 
   validateGameState(gameState);
 
-  return {
-    gameState,
-    result
-  };
+  return gameState;
 }
 
 
