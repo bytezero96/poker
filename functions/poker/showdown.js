@@ -29,9 +29,12 @@ const {
 function validateShowdownPlayers(players) {
   if (
     !Array.isArray(players) ||
-    players.length < 2
+    players.length < 2 ||
+    players.length > 6
   ) {
-    throw new Error("Lista de jogadores inválida.");
+    throw new Error(
+      "Lista de jogadores inválida."
+    );
   }
 
   const uids = new Set();
@@ -50,6 +53,16 @@ function validateShowdownPlayers(players) {
     if (uids.has(player.uid)) {
       throw new Error(
         "Jogadores duplicados no showdown."
+      );
+    }
+
+    if (
+      !Number.isInteger(player.seat) ||
+      player.seat < 0 ||
+      player.seat > 5
+    ) {
+      throw new Error(
+        "Assento inválido no showdown."
       );
     }
 
@@ -193,7 +206,9 @@ function getSeatOrder(players, dealerSeat) {
     dealerSeat < 0 ||
     dealerSeat > 5
   ) {
-    throw new Error("Posição do dealer inválida.");
+    throw new Error(
+      "Posição do dealer inválida."
+    );
   }
 
   return [...players]
@@ -218,7 +233,8 @@ function getContributions(betting) {
   if (
     !betting ||
     !betting.players ||
-    typeof betting.players !== "object"
+    typeof betting.players !== "object" ||
+    Array.isArray(betting.players)
   ) {
     throw new Error(
       "Estado financeiro inválido."
@@ -227,11 +243,14 @@ function getContributions(betting) {
 
   const contributions = {};
 
-  for (const [uid, player] of Object.entries(betting.players)) {
+  for (const [uid, player] of Object.entries(
+    betting.players
+  )) {
     const totalContribution =
-      player.totalContribution || 0;
+      player.totalContribution ?? 0;
 
-    const currentBet = player.bet || 0;
+    const currentBet =
+      player.bet ?? 0;
 
     if (
       !Number.isSafeInteger(totalContribution) ||
@@ -261,7 +280,71 @@ function getContributions(betting) {
 
 
 /* =========================================================
-   07. AVALIAR UM SIDE POT
+   07. SOMAR VALORES FINANCEIROS
+========================================================= */
+
+function sumAmounts(values) {
+  let total = 0;
+
+  for (const amount of Object.values(values)) {
+    if (
+      !Number.isSafeInteger(amount) ||
+      amount < 0
+    ) {
+      throw new Error(
+        "Valor financeiro inválido."
+      );
+    }
+
+    total += amount;
+
+    if (!Number.isSafeInteger(total)) {
+      throw new Error(
+        "Total financeiro excede o limite seguro."
+      );
+    }
+  }
+
+  return total;
+}
+
+
+/* =========================================================
+   08. IDENTIFICAR DEVOLUÇÕES NÃO CORRESPONDIDAS
+========================================================= */
+
+function calculateUncalledRefunds(contributions) {
+  const entries = Object.entries(contributions)
+    .sort((a, b) => b[1] - a[1]);
+
+  const refunds = {};
+
+  if (entries.length < 2) {
+    return refunds;
+  }
+
+  const [highestUid, highestAmount] = entries[0];
+
+  const secondHighestAmount = entries[1][1];
+
+  /*
+   * Uma contribuição que ultrapassa todas as
+   * demais é uma aposta não correspondida.
+   *
+   * A diferença retorna ao seu proprietário.
+   */
+
+  if (highestAmount > secondHighestAmount) {
+    refunds[highestUid] =
+      highestAmount - secondHighestAmount;
+  }
+
+  return refunds;
+}
+
+
+/* =========================================================
+   09. AVALIAR UM SIDE POT
 ========================================================= */
 
 function evaluateSidePot(
@@ -300,7 +383,7 @@ function evaluateSidePot(
 
 
 /* =========================================================
-   08. DISTRIBUIR TODOS OS POTES
+   10. DISTRIBUIR TODOS OS POTES E DEVOLUÇÕES
 ========================================================= */
 
 function distributeAllPots(
@@ -309,12 +392,14 @@ function distributeAllPots(
   seatOrder
 ) {
   if (!Array.isArray(pots)) {
-    throw new Error("Lista de potes inválida.");
+    throw new Error(
+      "Lista de potes inválida."
+    );
   }
 
   const payouts = {};
 
-  let totalDistributed = 0;
+  let totalPotDistributed = 0;
 
   const distributions = pots.map(pot => {
     const result = evaluateSidePot(
@@ -323,8 +408,11 @@ function distributeAllPots(
       seatOrder
     );
 
-    for (const [uid, amount] of Object.entries(result.payouts)) {
-      payouts[uid] = (payouts[uid] || 0) + amount;
+    for (const [uid, amount] of Object.entries(
+      result.payouts
+    )) {
+      payouts[uid] =
+        (payouts[uid] || 0) + amount;
 
       if (!Number.isSafeInteger(payouts[uid])) {
         throw new Error(
@@ -333,9 +421,9 @@ function distributeAllPots(
       }
     }
 
-    totalDistributed += result.amount;
+    totalPotDistributed += result.amount;
 
-    if (!Number.isSafeInteger(totalDistributed)) {
+    if (!Number.isSafeInteger(totalPotDistributed)) {
       throw new Error(
         "Valor distribuído excede o limite seguro."
       );
@@ -344,42 +432,88 @@ function distributeAllPots(
     return result;
   });
 
-  const totalPots = pots.reduce(
-    (total, pot) => total + pot.amount,
-    0
+  /*
+   * Recuperar devoluções calculadas pelo
+   * módulo sidePots.js.
+   */
+
+  const refunds = pots.refunds || {};
+
+  const totalPots = sumAmounts(
+    Object.fromEntries(
+      pots.map((pot, index) => [
+        String(index),
+        pot.amount
+      ])
+    )
   );
 
-  if (!Number.isSafeInteger(totalPots)) {
-    throw new Error("Valor total dos potes inválido.");
-  }
+  const totalRefunded = sumAmounts(refunds);
 
-  if (totalDistributed !== totalPots) {
+  if (totalPotDistributed !== totalPots) {
     throw new Error(
-      "A distribuição dos potes não corresponde ao valor total."
+      "A distribuição não corresponde ao valor dos potes."
     );
   }
 
-  const totalPayouts = Object.values(payouts).reduce(
-    (total, amount) => total + amount,
-    0
-  );
+  /*
+   * As devoluções também retornam ao saldo
+   * do jogador, mesmo que ele tenha desistido.
+   */
 
-  if (totalPayouts !== totalPots) {
+  for (const [uid, amount] of Object.entries(refunds)) {
+    payouts[uid] =
+      (payouts[uid] || 0) + amount;
+
+    if (!Number.isSafeInteger(payouts[uid])) {
+      throw new Error(
+        "Valor de devolução excede o limite seguro."
+      );
+    }
+  }
+
+  const totalDistributed =
+    totalPotDistributed + totalRefunded;
+
+  if (!Number.isSafeInteger(totalDistributed)) {
     throw new Error(
-      "A soma dos pagamentos não corresponde ao pote."
+      "Total distribuído excede o limite seguro."
+    );
+  }
+
+  const totalPayouts = sumAmounts(payouts);
+
+  if (totalPayouts !== totalDistributed) {
+    throw new Error(
+      "A soma dos pagamentos não corresponde aos potes e devoluções."
+    );
+  }
+
+  if (
+    pots.totalContributed !== undefined &&
+    totalDistributed !== pots.totalContributed
+  ) {
+    throw new Error(
+      "Potes e devoluções não correspondem ao total contribuído."
     );
   }
 
   return {
     distributions,
     payouts,
+    refunds,
+
+    totalPots,
+    totalRefunded,
+
+    totalPotDistributed,
     totalDistributed
   };
 }
 
 
 /* =========================================================
-   09. PREPARAR ESTADO FINANCEIRO FINAL
+   11. PREPARAR ESTADO FINANCEIRO FINAL
 ========================================================= */
 
 function createFinishedGameState(
@@ -468,26 +602,21 @@ function createFinishedGameState(
 
 
 /* =========================================================
-   10. RESOLVER VITÓRIA POR DESISTÊNCIA
+   12. RESOLVER VITÓRIA POR DESISTÊNCIA
 ========================================================= */
 
 function resolveUncontestedPot(gameState, winner) {
   if (!winner) {
-    throw new Error("Vencedor da mão não identificado.");
+    throw new Error(
+      "Vencedor da mão não identificado."
+    );
   }
 
   const contributions = getContributions(
     gameState.betting
   );
 
-  const totalPot = Object.values(contributions).reduce(
-    (total, amount) => total + amount,
-    0
-  );
-
-  if (!Number.isSafeInteger(totalPot)) {
-    throw new Error("Valor do pote inválido.");
-  }
+  const totalPot = sumAmounts(contributions);
 
   if (totalPot !== gameState.betting.pot) {
     throw new Error(
@@ -496,16 +625,45 @@ function resolveUncontestedPot(gameState, winner) {
   }
 
   /*
-   * Quando só existe um jogador elegível,
-   * todo o pote pertence a ele.
-   *
-   * Não é necessário avaliar cartas nem
-   * exigir cinco cartas comunitárias.
+   * Mesmo em uma vitória por desistência,
+   * uma aposta não correspondida deve retornar
+   * ao jogador que a realizou.
    */
 
+  const refunds = calculateUncalledRefunds(
+    contributions
+  );
+
+  const totalRefunded = sumAmounts(refunds);
+
+  const distributablePot =
+    totalPot - totalRefunded;
+
+  if (
+    !Number.isSafeInteger(distributablePot) ||
+    distributablePot < 0
+  ) {
+    throw new Error(
+      "Valor disponível para distribuição inválido."
+    );
+  }
+
   const payouts = {
-    [winner.uid]: totalPot
+    [winner.uid]: distributablePot
   };
+
+  for (const [uid, amount] of Object.entries(refunds)) {
+    payouts[uid] =
+      (payouts[uid] || 0) + amount;
+  }
+
+  const totalDistributed = sumAmounts(payouts);
+
+  if (totalDistributed !== totalPot) {
+    throw new Error(
+      "A distribuição por desistência não corresponde ao pote."
+    );
+  }
 
   const result = {
     type: "uncontested",
@@ -519,19 +677,25 @@ function resolveUncontestedPot(gameState, winner) {
     pots: [
       {
         id: "uncontested",
-        amount: totalPot,
+        amount: distributablePot,
         winners: [winner.uid],
         payouts: {
-          [winner.uid]: totalPot
+          [winner.uid]: distributablePot
         }
       }
     ],
+
+    refunds,
 
     payouts,
 
     totalPot,
 
-    totalDistributed: totalPot
+    totalPots: distributablePot,
+
+    totalRefunded,
+
+    totalDistributed
   };
 
   return createFinishedGameState(
@@ -543,7 +707,7 @@ function resolveUncontestedPot(gameState, winner) {
 
 
 /* =========================================================
-   11. RESOLVER SHOWDOWN COMPLETO
+   13. RESOLVER SHOWDOWN COMPLETO
 ========================================================= */
 
 function resolveShowdown(gameState) {
@@ -576,7 +740,6 @@ function resolveShowdown(gameState) {
 
   /*
    * Vitória por desistência.
-   * Funciona inclusive no pré-flop.
    */
 
   if (contenders.length === 1) {
@@ -599,14 +762,7 @@ function resolveShowdown(gameState) {
     gameState.betting
   );
 
-  const totalPot = Object.values(contributions).reduce(
-    (total, amount) => total + amount,
-    0
-  );
-
-  if (!Number.isSafeInteger(totalPot)) {
-    throw new Error("Valor total do pote inválido.");
-  }
+  const totalPot = sumAmounts(contributions);
 
   if (totalPot !== gameState.betting.pot) {
     throw new Error(
@@ -641,7 +797,7 @@ function resolveShowdown(gameState) {
 
   if (distribution.totalDistributed !== totalPot) {
     throw new Error(
-      "Nem todo o valor do pote foi distribuído."
+      "Nem todo o valor contribuído foi distribuído ou devolvido."
     );
   }
 
@@ -656,9 +812,15 @@ function resolveShowdown(gameState) {
 
     pots: distribution.distributions,
 
+    refunds: distribution.refunds,
+
     payouts: distribution.payouts,
 
     totalPot,
+
+    totalPots: distribution.totalPots,
+
+    totalRefunded: distribution.totalRefunded,
 
     totalDistributed: distribution.totalDistributed
   };
@@ -672,7 +834,7 @@ function resolveShowdown(gameState) {
 
 
 /* =========================================================
-   12. EXPORTAÇÕES
+   14. EXPORTAÇÕES
 ========================================================= */
 
 module.exports = {
@@ -684,6 +846,9 @@ module.exports = {
 
   getSeatOrder,
   getContributions,
+
+  sumAmounts,
+  calculateUncalledRefunds,
 
   evaluateSidePot,
   distributeAllPots,
