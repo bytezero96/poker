@@ -104,9 +104,14 @@ test("Deve rejeitar estado inexistente", () => {
   );
 });
 
+test("Deve rejeitar estado que não seja objeto", () => {
+  assert.throws(
+    () => validateShowdownState("invalid")
+  );
+});
+
 test("Deve rejeitar jogadores inválidos", () => {
   const state = {
-    status: "showdown",
     street: "showdown",
     dealerSeat: 0,
     communityCards: royalBoard,
@@ -126,6 +131,31 @@ test("Deve rejeitar estado sem jogadores suficientes", () => {
         card("3", "clubs")
       ], 100)
     ],
+    royalBoard
+  );
+
+  assert.throws(
+    () => validateShowdownState(state)
+  );
+});
+
+test("Deve rejeitar mais de seis jogadores", () => {
+  const players = Array.from(
+    { length: 7 },
+    (_, index) =>
+      player(
+        `P${index}`,
+        index % 6,
+        [
+          card("2", "clubs"),
+          card("3", "clubs")
+        ],
+        100
+      )
+  );
+
+  const state = createGameState(
+    players,
     royalBoard
   );
 
@@ -156,6 +186,28 @@ test("Deve rejeitar dealerSeat inválido", () => {
   );
 });
 
+test("Deve rejeitar dealerSeat acima de cinco", () => {
+  const state = createGameState(
+    [
+      player("A", 0, [
+        card("2", "clubs"),
+        card("3", "clubs")
+      ], 100),
+      player("B", 1, [
+        card("4", "clubs"),
+        card("5", "clubs")
+      ], 100)
+    ],
+    royalBoard
+  );
+
+  state.dealerSeat = 6;
+
+  assert.throws(
+    () => validateShowdownState(state)
+  );
+});
+
 test("Deve rejeitar contribuição inválida", () => {
   const state = createGameState(
     [
@@ -164,6 +216,46 @@ test("Deve rejeitar contribuição inválida", () => {
         card("3", "clubs")
       ], -100),
       player("B", 1, [
+        card("4", "clubs"),
+        card("5", "clubs")
+      ], 100)
+    ],
+    royalBoard
+  );
+
+  assert.throws(
+    () => validateShowdownState(state)
+  );
+});
+
+test("Deve rejeitar jogadores com UID duplicado", () => {
+  const state = createGameState(
+    [
+      player("A", 0, [
+        card("2", "clubs"),
+        card("3", "clubs")
+      ], 100),
+      player("A", 1, [
+        card("4", "clubs"),
+        card("5", "clubs")
+      ], 100)
+    ],
+    royalBoard
+  );
+
+  assert.throws(
+    () => validateShowdownState(state)
+  );
+});
+
+test("Deve rejeitar assentos duplicados", () => {
+  const state = createGameState(
+    [
+      player("A", 0, [
+        card("2", "clubs"),
+        card("3", "clubs")
+      ], 100),
+      player("B", 0, [
         card("4", "clubs"),
         card("5", "clubs")
       ], 100)
@@ -261,6 +353,46 @@ test("Deve rejeitar cartas duplicadas entre jogadores", () => {
   );
 });
 
+test("Deve rejeitar cartas com rank inválido", () => {
+  const state = createGameState(
+    [
+      player("A", 0, [
+        card("X", "clubs"),
+        card("3", "clubs")
+      ], 100),
+      player("B", 1, [
+        card("4", "clubs"),
+        card("5", "clubs")
+      ], 100)
+    ],
+    royalBoard
+  );
+
+  assert.throws(
+    () => validateShowdownCards(state)
+  );
+});
+
+test("Deve rejeitar cartas com naipe inválido", () => {
+  const state = createGameState(
+    [
+      player("A", 0, [
+        card("2", "invalid"),
+        card("3", "clubs")
+      ], 100),
+      player("B", 1, [
+        card("4", "clubs"),
+        card("5", "clubs")
+      ], 100)
+    ],
+    royalBoard
+  );
+
+  assert.throws(
+    () => validateShowdownCards(state)
+  );
+});
+
 
 /* =========================================================
    03. JOGADORES ELEGÍVEIS
@@ -327,8 +459,13 @@ test("Deve avaliar as mãos dos jogadores elegíveis", () => {
     royalBoard
   );
 
-  assert.equal(result.length, 2);
-  assert.ok(result.every(item => item.score));
+  assert.equal(
+    Object.keys(result).length,
+    2
+  );
+
+  assert.ok(result.A.score);
+  assert.ok(result.B.score);
 });
 
 test("Deve identificar Royal Flush no board", () => {
@@ -344,13 +481,51 @@ test("Deve identificar Royal Flush no board", () => {
     royalBoard
   );
 
-  assert.equal(result[0].category, 9);
+  assert.equal(
+    result.A.category,
+    9
+  );
 });
 
 test("Deve rejeitar cartas comunitárias inválidas", () => {
   assert.throws(
     () => evaluatePlayers([], [])
   );
+});
+
+test("Deve rejeitar cartas privadas inválidas durante avaliação", () => {
+  const players = [
+    player("A", 0, [
+      card("2", "clubs")
+    ], 100)
+  ];
+
+  assert.throws(
+    () => evaluatePlayers(
+      players,
+      royalBoard
+    )
+  );
+});
+
+test("Não deve avaliar jogadores que desistiram", () => {
+  const players = [
+    player("A", 0, [], 100, {
+      folded: true
+    }),
+    player("B", 1, [
+      card("2", "clubs"),
+      card("3", "diamonds")
+    ], 100)
+  ];
+
+  const result = evaluatePlayers(
+    players,
+    royalBoard
+  );
+
+  assert.equal(result.A, undefined);
+  assert.ok(result.B);
 });
 
 
@@ -423,6 +598,17 @@ test("Deve rejeitar avaliações inválidas", () => {
   );
 });
 
+test("Deve rejeitar avaliação ausente de um jogador", () => {
+  assert.throws(
+    () => determineWinners(
+      [
+        player("A", 0, [], 100)
+      ],
+      {}
+    )
+  );
+});
+
 
 /* =========================================================
    06. ORDEM DOS VENCEDORES
@@ -457,6 +643,16 @@ test("Deve rejeitar dealerSeat inválido na ordenação", () => {
   );
 });
 
+test("Deve rejeitar vencedor que não pertence à mesa", () => {
+  assert.throws(
+    () => orderWinnersBySeat(
+      ["A", "B"],
+      [player("A", 0, [], 100)],
+      0
+    )
+  );
+});
+
 
 /* =========================================================
    07. DIVISÃO DO POTE
@@ -479,7 +675,7 @@ test("Deve dividir pote igualmente entre dois vencedores", () => {
   assert.equal(result.B, 100);
 });
 
-test("Deve distribuir ficha indivisível ao primeiro vencedor", () => {
+test("Deve distribuir ficha indivisível ao primeiro vencedor à esquerda do dealer", () => {
   const players = [
     player("A", 0, [], 100),
     player("B", 1, [], 100)
@@ -492,8 +688,8 @@ test("Deve distribuir ficha indivisível ao primeiro vencedor", () => {
     0
   );
 
-  assert.equal(result.B, 50);
-  assert.equal(result.A, 51);
+  assert.equal(result.B, 51);
+  assert.equal(result.A, 50);
 });
 
 test("Deve rejeitar pote negativo", () => {
@@ -501,6 +697,17 @@ test("Deve rejeitar pote negativo", () => {
     () => splitPot(
       -100,
       ["A"],
+      [player("A", 0, [], 100)],
+      0
+    )
+  );
+});
+
+test("Deve rejeitar divisão sem vencedores", () => {
+  assert.throws(
+    () => splitPot(
+      100,
+      [],
       [player("A", 0, [], 100)],
       0
     )
@@ -525,7 +732,7 @@ test("Deve construir pote principal com contribuições iguais", () => {
   assert.equal(pots[0].amount, 300);
 });
 
-test("Deve construir side pot com contribuições diferentes", () => {
+test("Deve construir side pots com contribuições diferentes", () => {
   const players = [
     player("A", 0, [], 100),
     player("B", 1, [], 200),
@@ -535,6 +742,7 @@ test("Deve construir side pot com contribuições diferentes", () => {
   const pots = buildSidePots(players);
 
   assert.equal(pots.length, 3);
+
   assert.deepEqual(
     pots.map(pot => pot.amount),
     [300, 200, 100]
@@ -545,6 +753,36 @@ test("Deve rejeitar contribuições inválidas", () => {
   assert.throws(
     () => buildSidePots([
       player("A", 0, [], -100)
+    ])
+  );
+});
+
+test("Deve excluir jogadores desistentes da elegibilidade dos potes", () => {
+  const players = [
+    player("A", 0, [], 100),
+    player("B", 1, [], 100, {
+      folded: true
+    }),
+    player("C", 2, [], 100)
+  ];
+
+  const pots = buildSidePots(players);
+
+  assert.equal(pots.length, 1);
+
+  assert.deepEqual(
+    pots[0].eligiblePlayers,
+    ["A", "C"]
+  );
+
+  assert.equal(pots[0].amount, 300);
+});
+
+test("Deve rejeitar jogadores duplicados na construção dos potes", () => {
+  assert.throws(
+    () => buildSidePots([
+      player("A", 0, [], 100),
+      player("A", 1, [], 100)
     ])
   );
 });
@@ -560,16 +798,16 @@ test("Deve distribuir pote entre vencedores elegíveis", () => {
     player("B", 1, [], 100)
   ];
 
-  const evaluations = [
-    {
+  const evaluations = {
+    A: {
       uid: "A",
       score: [2, 14, 13, 12]
     },
-    {
+    B: {
       uid: "B",
       score: [1, 10, 9, 8]
     }
-  ];
+  };
 
   const pots = buildSidePots(players);
 
@@ -580,8 +818,8 @@ test("Deve distribuir pote entre vencedores elegíveis", () => {
     0
   );
 
-  assert.equal(result.A, 200);
-  assert.equal(result.B, 0);
+  assert.equal(result.payouts.A, 200);
+  assert.equal(result.payouts.B, 0);
 });
 
 test("Deve rejeitar side pots inválidos", () => {
@@ -589,10 +827,69 @@ test("Deve rejeitar side pots inválidos", () => {
     () => distributeSidePots(
       null,
       [],
-      [],
+      {},
       0
     )
   );
+});
+
+test("Deve distribuir pote sem avaliação quando existe apenas um elegível", () => {
+  const players = [
+    player("A", 0, [], 100),
+    player("B", 1, [], 100, {
+      folded: true
+    })
+  ];
+
+  const pots = buildSidePots(players);
+
+  const result = distributeSidePots(
+    pots,
+    players,
+    {},
+    0
+  );
+
+  assert.equal(result.payouts.A, 200);
+  assert.equal(result.payouts.B, 0);
+});
+
+test("Deve conservar o valor total distribuído", () => {
+  const players = [
+    player("A", 0, [], 100),
+    player("B", 1, [], 100),
+    player("C", 2, [], 100)
+  ];
+
+  const evaluations = {
+    A: {
+      uid: "A",
+      score: [2, 14, 13, 12]
+    },
+    B: {
+      uid: "B",
+      score: [1, 10, 9, 8]
+    },
+    C: {
+      uid: "C",
+      score: [0, 14, 13, 12, 10, 8]
+    }
+  };
+
+  const pots = buildSidePots(players);
+
+  const result = distributeSidePots(
+    pots,
+    players,
+    evaluations,
+    0
+  );
+
+  const distributed = Object.values(
+    result.payouts
+  ).reduce((total, amount) => total + amount, 0);
+
+  assert.equal(distributed, 300);
 });
 
 
@@ -616,6 +913,14 @@ test("Deve calcular a soma das contribuições", () => {
 test("Deve rejeitar lista inválida no cálculo do pote", () => {
   assert.throws(
     () => calculateTotalPot(null)
+  );
+});
+
+test("Deve rejeitar contribuição negativa no cálculo do pote", () => {
+  assert.throws(
+    () => calculateTotalPot([
+      player("A", 0, [], -100)
+    ])
   );
 });
 
@@ -699,8 +1004,47 @@ test("Deve resolver showdown com jogador único elegível", () => {
 
   const result = resolveShowdown(state);
 
+  assert.equal(result.type, "uncontested");
   assert.equal(result.payouts.A, 200);
   assert.equal(result.payouts.B, 0);
+});
+
+test("Deve resolver showdown com side pot", () => {
+  const players = [
+    player("A", 0, [
+      card("A", "clubs"),
+      card("A", "diamonds")
+    ], 100),
+    player("B", 1, [
+      card("K", "clubs"),
+      card("K", "diamonds")
+    ], 200),
+    player("C", 2, [
+      card("Q", "clubs"),
+      card("Q", "diamonds")
+    ], 300)
+  ];
+
+  const state = createGameState(
+    players,
+    [
+      card("2", "hearts"),
+      card("5", "spades"),
+      card("8", "clubs"),
+      card("9", "diamonds"),
+      card("J", "hearts")
+    ]
+  );
+
+  const result = resolveShowdown(state);
+
+  const totalPaid = Object.values(
+    result.payouts
+  ).reduce((total, amount) => total + amount, 0);
+
+  assert.equal(result.totalPot, 600);
+  assert.equal(totalPaid, 600);
+  assert.equal(result.pots.length, 3);
 });
 
 test("Não deve modificar o estado original ao resolver showdown", () => {
