@@ -177,11 +177,19 @@ function settleStreetContributions(players) {
       throw new Error("Contribuição de jogador inválida.");
     }
 
+    const totalContribution =
+      previousContribution + currentBet;
+
+    if (!Number.isSafeInteger(totalContribution)) {
+      throw new Error(
+        "Contribuição acumulada excede o limite seguro."
+      );
+    }
+
     return {
       ...player,
 
-      totalContribution:
-        previousContribution + currentBet,
+      totalContribution,
 
       bet: 0,
       acted: false
@@ -204,6 +212,17 @@ function settleBettingContributions(betting) {
     throw new Error("Estado financeiro inválido.");
   }
 
+  const bigBlindAmount = betting.bigBlindAmount;
+
+  if (
+    !Number.isSafeInteger(bigBlindAmount) ||
+    bigBlindAmount <= 0
+  ) {
+    throw new Error(
+      "Valor original do Big Blind não encontrado."
+    );
+  }
+
   const updatedPlayers = {};
 
   for (const [uid, player] of Object.entries(betting.players)) {
@@ -224,11 +243,19 @@ function settleBettingContributions(betting) {
       );
     }
 
+    const totalContribution =
+      previousContribution + currentBet;
+
+    if (!Number.isSafeInteger(totalContribution)) {
+      throw new Error(
+        `Contribuição acumulada inválida para ${uid}.`
+      );
+    }
+
     updatedPlayers[uid] = {
       ...player,
 
-      totalContribution:
-        previousContribution + currentBet,
+      totalContribution,
 
       bet: 0,
 
@@ -248,6 +275,20 @@ function settleBettingContributions(betting) {
     players: updatedPlayers,
 
     currentBet: 0,
+
+    /*
+     * O bring-in pertence exclusivamente
+     * à rodada pré-flop.
+     */
+
+    bringIn: 0,
+
+    /*
+     * O aumento mínimo volta ao valor
+     * original do Big Blind em cada rua.
+     */
+
+    minRaise: bigBlindAmount,
 
     currentTurnUid: null,
 
@@ -361,9 +402,6 @@ function prepareNextBettingRound(
   /*
    * Se restar no máximo um jogador apto a agir,
    * a rodada termina sem solicitar outra ação.
-   *
-   * Isso permite distribuir as próximas cartas
-   * quando os jogadores restantes estão em all-in.
    */
 
   if (playersWhoCanAct.length <= 1) {
@@ -379,9 +417,7 @@ function prepareNextBettingRound(
   }
 
   /*
-   * A etapa já foi atualizada antes desta chamada.
-   * Portanto, assignFirstTurn calcula a ordem correta:
-   * pré-flop ou pós-flop.
+   * Define o primeiro jogador da nova rodada.
    */
 
   const turnState = assignFirstTurn(nextState);
@@ -437,10 +473,6 @@ function advanceStreet(gameState) {
 
   /*
    * Vitória por desistência.
-   *
-   * O vencedor e o valor do pote são registrados.
-   * O pagamento efetivo será realizado pelo sistema
-   * de liquidação de potes.
    */
 
   if (playersInHand.length === 1) {
@@ -466,11 +498,6 @@ function advanceStreet(gameState) {
   }
 
   const nextStreet = getNextStreet(gameState.street);
-
-  /*
-   * O próximo estado é preparado com a nova etapa
-   * antes de definir o primeiro jogador.
-   */
 
   const nextState = prepareNextBettingRound(
     gameState,
@@ -516,11 +543,6 @@ function advanceStreet(gameState) {
 
   nextState.burnedCards =
     dealResult.burnedCards;
-
-  /*
-   * O pote permanece acumulado.
-   * As apostas anteriores já foram consolidadas.
-   */
 
   validateGameState(nextState);
 
