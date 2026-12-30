@@ -476,14 +476,35 @@ function validateGameState(gameState) {
     );
   }
 
+  /*
+   * O turno precisa existir nos dois motores
+   * ou estar ausente nos dois.
+   */
+
+  if (
+    gameState.currentTurnUid !==
+    gameState.betting.currentTurnUid
+  ) {
+    throw new Error(
+      "O jogador do turno diverge entre Game State e Betting Engine."
+    );
+  }
+
   if (
     gameState.currentTurnUid !== null &&
-    typeof gameState.currentTurnUid !== "string"
+    (
+      typeof gameState.currentTurnUid !== "string" ||
+      !gameState.currentTurnUid.trim()
+    )
   ) {
     throw new Error(
       "Identificador do turno inválido."
     );
   }
+
+  /*
+   * O assento do turno também precisa ser válido.
+   */
 
   if (
     gameState.currentTurnSeat !== null &&
@@ -498,6 +519,10 @@ function validateGameState(gameState) {
     );
   }
 
+  /*
+   * Não pode existir assento sem jogador no turno.
+   */
+
   if (
     gameState.currentTurnUid === null &&
     gameState.currentTurnSeat !== null
@@ -507,14 +532,17 @@ function validateGameState(gameState) {
     );
   }
 
+  /*
+   * Quando existe um jogador no turno,
+   * o assento correspondente é obrigatório.
+   */
+
   if (
     gameState.currentTurnUid !== null &&
-    gameState.betting.currentTurnUid !== null &&
-    gameState.currentTurnUid !==
-      gameState.betting.currentTurnUid
+    gameState.currentTurnSeat === null
   ) {
     throw new Error(
-      "O jogador do turno diverge do motor de apostas."
+      "Jogador do turno sem assento definido."
     );
   }
 
@@ -530,7 +558,6 @@ function validateGameState(gameState) {
     }
 
     if (
-      gameState.currentTurnSeat !== null &&
       currentPlayer.seat !== gameState.currentTurnSeat
     ) {
       throw new Error(
