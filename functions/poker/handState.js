@@ -2,6 +2,7 @@
 /* =========================================================
    ROYAL FLUSH — HAND STATE
    Inicialização de uma mão de Texas Hold'em
+   Executado exclusivamente no servidor
 ========================================================= */
 
 const {
@@ -16,22 +17,42 @@ const {
   getNextPlayer
 } = require("./tablePositions");
 
+
+/* =========================================================
+   01. VALIDAR JOGADORES INICIAIS
+========================================================= */
+
 function validateStartingPlayers(players) {
-  const ordered = validatePlayers(players);
+  if (!Array.isArray(players)) {
+    throw new Error("Lista de jogadores inválida.");
+  }
+
+  // Jogadores sentados fora não participam desta mão.
+  const eligiblePlayers = players.filter(
+    player => player && player.sittingOut !== true
+  );
+
+  if (eligiblePlayers.length < 2) {
+    throw new Error(
+      "São necessários pelo menos dois jogadores ativos."
+    );
+  }
+
+  if (eligiblePlayers.length > 6) {
+    throw new Error(
+      "Uma mesa aceita no máximo seis jogadores."
+    );
+  }
+
+  const ordered = validatePlayers(eligiblePlayers);
 
   for (const player of ordered) {
     if (
       !Number.isSafeInteger(player.chips) ||
-      player.chips < 0
+      player.chips <= 0
     ) {
       throw new Error(
-        `Saldo inválido para o jogador ${player.uid}.`
-      );
-    }
-
-    if (player.chips === 0) {
-      throw new Error(
-        `O jogador ${player.uid} não possui fichas para participar.`
+        `Saldo inválido ou insuficiente para o jogador ${player.uid}.`
       );
     }
   }
@@ -39,7 +60,20 @@ function validateStartingPlayers(players) {
   return ordered;
 }
 
+
+/* =========================================================
+   02. CRIAR ESTADO INDIVIDUAL DO JOGADOR
+========================================================= */
+
 function createPlayerState(player) {
+  if (
+    !player ||
+    typeof player !== "object" ||
+    typeof player.uid !== "string"
+  ) {
+    throw new Error("Dados do jogador inválidos.");
+  }
+
   return {
     uid: player.uid,
     name: player.name || "Jogador",
@@ -54,10 +88,16 @@ function createPlayerState(player) {
 
     folded: false,
     allIn: false,
+    sittingOut: false,
     acted: false,
-    sittingOut: false
+    canRaise: true
   };
 }
+
+
+/* =========================================================
+   03. DETERMINAR ORDEM DE DISTRIBUIÇÃO
+========================================================= */
 
 function getDealOrder(players, dealerSeat) {
   const ordered = validatePlayers(players);
@@ -68,7 +108,9 @@ function getDealOrder(players, dealerSeat) {
   );
 
   if (!firstPlayer) {
-    throw new Error("Não foi possível determinar a ordem de distribuição.");
+    throw new Error(
+      "Não foi possível determinar a ordem de distribuição."
+    );
   }
 
   const result = [];
@@ -83,14 +125,52 @@ function getDealOrder(players, dealerSeat) {
     );
   }
 
+  if (result.length !== ordered.length) {
+    throw new Error(
+      "Ordem de distribuição inconsistente."
+    );
+  }
+
   return result;
 }
 
+
+/* =========================================================
+   04. DISTRIBUIR CARTAS PRIVADAS
+========================================================= */
+
 function dealPrivateCards(players, deck, dealerSeat) {
-  const dealOrder = getDealOrder(players, dealerSeat);
+  if (
+    !Array.isArray(players) ||
+    players.length < 2 ||
+    players.length > 6
+  ) {
+    throw new Error(
+      "Quantidade inválida de jogadores para distribuição."
+    );
+  }
+
+  if (!Array.isArray(deck) || deck.length < players.length * 2) {
+    throw new Error("Baralho insuficiente para distribuição.");
+  }
+
+  const activePlayers = players.filter(
+    player => player.sittingOut !== true
+  );
+
+  if (activePlayers.length !== players.length) {
+    throw new Error(
+      "Jogadores sentados fora não podem receber cartas."
+    );
+  }
+
+  const dealOrder = getDealOrder(
+    activePlayers,
+    dealerSeat
+  );
 
   const playerCards = new Map(
-    players.map(player => [player.uid, []])
+    activePlayers.map(player => [player.uid, []])
   );
 
   let remainingDeck = [...deck];
@@ -98,15 +178,29 @@ function dealPrivateCards(players, deck, dealerSeat) {
   // Duas rodadas de distribuição.
   for (let round = 0; round < 2; round++) {
     for (const player of dealOrder) {
-      const result = drawCards(remainingDeck, 1);
+      const result = drawCards(
+        remainingDeck,
+        1
+      );
 
-      playerCards.get(player.uid).push(result.cards[0]);
+      if (
+        !Array.isArray(result.cards) ||
+        result.cards.length !== 1
+      ) {
+        throw new Error(
+          "Falha na distribuição de cartas privadas."
+        );
+      }
+
+      playerCards.get(player.uid).push(
+        result.cards[0]
+      );
 
       remainingDeck = result.remainingDeck;
     }
   }
 
-  const updatedPlayers = players.map(player => ({
+  const updatedPlayers = activePlayers.map(player => ({
     ...player,
     holeCards: playerCards.get(player.uid)
   }));
@@ -117,6 +211,11 @@ function dealPrivateCards(players, deck, dealerSeat) {
   };
 }
 
+
+/* =========================================================
+   05. CRIAR NOVA MÃO
+========================================================= */
+
 function createHandState({
   players,
   previousDealerSeat = null,
@@ -126,20 +225,30 @@ function createHandState({
     typeof handId !== "string" ||
     !handId.trim()
   ) {
-    throw new Error("Identificador da mão inválido.");
+    throw new Error(
+      "Identificador da mão inválido."
+    );
   }
 
-  const startingPlayers = validateStartingPlayers(players);
+  const startingPlayers = validateStartingPlayers(
+    players
+  );
 
   const positions = calculatePositions(
     startingPlayers,
     previousDealerSeat
   );
 
-  const deck = shuffleDeck(createDeck());
+  const deck = shuffleDeck(
+    createDeck()
+  );
+
+  const playerStates = startingPlayers.map(
+    createPlayerState
+  );
 
   const dealt = dealPrivateCards(
-    startingPlayers.map(createPlayerState),
+    playerStates,
     deck,
     positions.dealerSeat
   );
@@ -174,6 +283,11 @@ function createHandState({
     createdAt: Date.now()
   };
 }
+
+
+/* =========================================================
+   06. EXPORTAÇÕES
+========================================================= */
 
 module.exports = {
   validateStartingPlayers,
