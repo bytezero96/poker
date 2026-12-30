@@ -132,7 +132,8 @@ function validateCommunityCards(communityCards) {
 function evaluatePlayerHand(player, communityCards) {
   if (
     !player ||
-    typeof player.uid !== "string"
+    typeof player.uid !== "string" ||
+    !player.uid.trim()
   ) {
     throw new Error(
       "Jogador inválido para avaliação."
@@ -157,8 +158,13 @@ function evaluatePlayerHand(player, communityCards) {
 
   if (
     !hand ||
+    !Number.isInteger(hand.category) ||
+    hand.category < 0 ||
+    hand.category > 9 ||
+    typeof hand.name !== "string" ||
     !Array.isArray(hand.score) ||
-    typeof hand.name !== "string"
+    !Array.isArray(hand.bestCards) ||
+    hand.bestCards.length !== 5
   ) {
     throw new Error(
       `Resultado de avaliação inválido para ${player.uid}.`
@@ -172,9 +178,9 @@ function evaluatePlayerHand(player, communityCards) {
 
     handName: hand.name,
     category: hand.category,
-    score: hand.score,
+    score: [...hand.score],
 
-    bestCards: hand.cards
+    bestCards: [...hand.bestCards]
   };
 }
 
@@ -260,8 +266,8 @@ function evaluateShowdown(players, communityCards) {
    07. ORDENAR ASSENTOS PARA FICHAS ÍMPARES
 ========================================================= */
 
-// A distribuição de fichas ímpares começa
-// pelo primeiro vencedor à esquerda do dealer.
+// A distribuição começa pelo primeiro jogador
+// à esquerda do dealer e segue em sentido horário.
 
 function getSeatOrder(players, dealerSeat) {
   if (
@@ -279,11 +285,11 @@ function getSeatOrder(players, dealerSeat) {
   return [...players]
     .sort((a, b) => {
       const distanceA =
-        (a.seat - dealerSeat + TABLE_SEATS) %
+        (a.seat - dealerSeat - 1 + TABLE_SEATS) %
         TABLE_SEATS;
 
       const distanceB =
-        (b.seat - dealerSeat + TABLE_SEATS) %
+        (b.seat - dealerSeat - 1 + TABLE_SEATS) %
         TABLE_SEATS;
 
       return distanceA - distanceB;
@@ -429,20 +435,24 @@ function calculateUncalledRefunds(contributions) {
 
   const refunds = {};
 
-  if (entries.length < 2) {
+  if (entries.length === 0) {
     return refunds;
   }
 
   const [highestUid, highestAmount] = entries[0];
 
-  const secondHighestAmount = entries[1][1];
+  const secondHighestAmount =
+    entries.length > 1
+      ? entries[1][1]
+      : 0;
 
   /*
    * Se apenas um jogador possui a maior contribuição,
    * a diferença acima da segunda maior contribuição
    * não foi correspondida.
    *
-   * Esse valor deve retornar ao jogador.
+   * Quando existe apenas um registro, a segunda
+   * contribuição é considerada zero.
    */
 
   if (highestAmount > secondHighestAmount) {
@@ -596,6 +606,16 @@ function distributeAllPots(
 
   const refunds = pots.refunds || {};
 
+  if (
+    !refunds ||
+    typeof refunds !== "object" ||
+    Array.isArray(refunds)
+  ) {
+    throw new Error(
+      "Estrutura de devoluções inválida."
+    );
+  }
+
   const totalPots = sumAmounts(
     Object.fromEntries(
       pots.map((pot, index) => [
@@ -678,6 +698,8 @@ function createFinishedGameState(
   payouts,
   result
 ) {
+  validateGameState(gameState);
+
   if (
     !payouts ||
     typeof payouts !== "object" ||
@@ -685,6 +707,16 @@ function createFinishedGameState(
   ) {
     throw new Error(
       "Pagamentos finais inválidos."
+    );
+  }
+
+  if (
+    !result ||
+    typeof result !== "object" ||
+    Array.isArray(result)
+  ) {
+    throw new Error(
+      "Resultado final da mão inválido."
     );
   }
 
@@ -796,12 +828,21 @@ function createFinishedGameState(
 ========================================================= */
 
 function resolveUncontestedPot(gameState, winner) {
+  validateGameState(gameState);
+
   if (
     !winner ||
-    typeof winner.uid !== "string"
+    typeof winner.uid !== "string" ||
+    !winner.uid.trim()
   ) {
     throw new Error(
       "Vencedor da mão não identificado."
+    );
+  }
+
+  if (!gameState.betting.players[winner.uid]) {
+    throw new Error(
+      "O vencedor não pertence ao estado financeiro da partida."
     );
   }
 
