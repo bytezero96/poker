@@ -16,6 +16,10 @@ const {
   syncTurnWithBetting
 } = require("../turnManager");
 
+const {
+  createBettingState
+} = require("../betting");
+
 
 /* =========================================================
    01. FIXTURES
@@ -32,37 +36,40 @@ function createPlayer(uid, seat, overrides = {}) {
     allIn: false,
     sittingOut: false,
     acted: false,
+    canRaise: true,
     ...overrides
   };
 }
 
-function createGameState(overrides = {}) {
-  const players = [
+
+function createGameState(options = {}) {
+  const suppliedPlayers = options.players || [
     createPlayer("player1", 0),
     createPlayer("player2", 1),
     createPlayer("player3", 2)
   ];
 
-  const bettingPlayers = players.map(player => ({ ...player }));
+  const players = suppliedPlayers.map(player => ({
+    ...player
+  }));
+
+  const betting = createBettingState(
+    players,
+    100,
+    200
+  );
 
   return {
     players,
-    dealerSeat: 0,
-    smallBlindSeat: 1,
-    bigBlindSeat: 2,
-    street: "preflop",
-    status: "active",
-    currentTurnUid: "player1",
-    currentTurnSeat: 0,
+    dealerSeat: options.dealerSeat ?? 0,
+    smallBlindSeat: options.smallBlindSeat ?? 1,
+    bigBlindSeat: options.bigBlindSeat ?? 2,
+    street: options.street ?? "preflop",
+    status: options.status ?? "active",
+    currentTurnUid: options.currentTurnUid ?? "player1",
+    currentTurnSeat: options.currentTurnSeat ?? 0,
     bettingComplete: false,
-    betting: {
-      players: bettingPlayers,
-      currentBet: 0,
-      bringIn: 0,
-      pot: 0,
-      roundComplete: false
-    },
-    ...overrides
+    betting
   };
 }
 
@@ -80,6 +87,7 @@ test("Deve aceitar uma lista válida de jogadores", () => {
   assert.doesNotThrow(() => validatePlayers(players));
 });
 
+
 test("Deve ordenar os jogadores pelos assentos", () => {
   const players = [
     createPlayer("player3", 3),
@@ -95,6 +103,7 @@ test("Deve ordenar os jogadores pelos assentos", () => {
   );
 });
 
+
 test("Deve rejeitar menos de dois jogadores", () => {
   assert.throws(() => {
     validatePlayers([
@@ -103,13 +112,19 @@ test("Deve rejeitar menos de dois jogadores", () => {
   });
 });
 
+
 test("Deve rejeitar mais de seis jogadores", () => {
-  const players = Array.from({ length: 7 }, (_, index) =>
-    createPlayer(`player${index + 1}`, index)
+  const players = Array.from(
+    { length: 7 },
+    (_, index) => createPlayer(
+      `player${index + 1}`,
+      index
+    )
   );
 
   assert.throws(() => validatePlayers(players));
 });
+
 
 test("Deve rejeitar UID duplicado", () => {
   const players = [
@@ -120,6 +135,7 @@ test("Deve rejeitar UID duplicado", () => {
   assert.throws(() => validatePlayers(players));
 });
 
+
 test("Deve rejeitar assentos duplicados", () => {
   const players = [
     createPlayer("player1", 0),
@@ -129,6 +145,7 @@ test("Deve rejeitar assentos duplicados", () => {
   assert.throws(() => validatePlayers(players));
 });
 
+
 test("Deve rejeitar assento fora do intervalo permitido", () => {
   const players = [
     createPlayer("player1", 0),
@@ -137,6 +154,7 @@ test("Deve rejeitar assento fora do intervalo permitido", () => {
 
   assert.throws(() => validatePlayers(players));
 });
+
 
 test("Deve rejeitar UID vazio", () => {
   const players = [
@@ -159,39 +177,51 @@ test("Jogador ativo com fichas deve poder agir", () => {
   );
 });
 
+
 test("Jogador eliminado da mão não pode agir", () => {
   assert.equal(
-    canPlayerAct(createPlayer("player1", 0, {
-      folded: true
-    })),
+    canPlayerAct(
+      createPlayer("player1", 0, {
+        folded: true
+      })
+    ),
     false
   );
 });
+
 
 test("Jogador all-in não pode agir novamente", () => {
   assert.equal(
-    canPlayerAct(createPlayer("player1", 0, {
-      allIn: true,
-      chips: 0
-    })),
+    canPlayerAct(
+      createPlayer("player1", 0, {
+        allIn: true,
+        chips: 0
+      })
+    ),
     false
   );
 });
+
 
 test("Jogador sentado fora não pode agir", () => {
   assert.equal(
-    canPlayerAct(createPlayer("player1", 0, {
-      sittingOut: true
-    })),
+    canPlayerAct(
+      createPlayer("player1", 0, {
+        sittingOut: true
+      })
+    ),
     false
   );
 });
 
+
 test("Jogador sem fichas não pode agir", () => {
   assert.equal(
-    canPlayerAct(createPlayer("player1", 0, {
-      chips: 0
-    })),
+    canPlayerAct(
+      createPlayer("player1", 0, {
+        chips: 0
+      })
+    ),
     false
   );
 });
@@ -216,6 +246,7 @@ test("Deve excluir jogadores que desistiram", () => {
   );
 });
 
+
 test("Deve excluir jogadores sentados fora", () => {
   const players = [
     createPlayer("player1", 0),
@@ -230,6 +261,7 @@ test("Deve excluir jogadores sentados fora", () => {
     ["player1", "player3"]
   );
 });
+
 
 test("Jogador all-in continua na mão", () => {
   const players = [
@@ -262,6 +294,7 @@ test("Deve encontrar o próximo jogador pela ordem dos assentos", () => {
   assert.equal(result.uid, "player2");
 });
 
+
 test("Deve continuar a busca depois do último assento", () => {
   const players = [
     createPlayer("player1", 0),
@@ -274,6 +307,7 @@ test("Deve continuar a busca depois do último assento", () => {
   assert.equal(result.uid, "player1");
 });
 
+
 test("Deve ignorar jogador que não pode agir", () => {
   const players = [
     createPlayer("player1", 0),
@@ -285,6 +319,7 @@ test("Deve ignorar jogador que não pode agir", () => {
 
   assert.equal(result.uid, "player3");
 });
+
 
 test("Deve retornar null quando nenhum jogador pode agir", () => {
   const players = [
@@ -310,26 +345,26 @@ test("Heads-up: dealer deve agir primeiro no pré-flop", () => {
       createPlayer("player2", 1)
     ],
     dealerSeat: 0,
-    bigBlindSeat: 1,
-    street: "preflop"
+    bigBlindSeat: 1
   });
 
   const result = getFirstActor(gameState);
 
   assert.equal(result.uid, "player1");
 });
+
 
 test("Três ou mais jogadores: primeiro a agir após o big blind", () => {
   const gameState = createGameState({
     dealerSeat: 0,
-    bigBlindSeat: 2,
-    street: "preflop"
+    bigBlindSeat: 2
   });
 
   const result = getFirstActor(gameState);
 
   assert.equal(result.uid, "player1");
 });
+
 
 test("Pós-flop: primeiro a agir após o dealer", () => {
   const gameState = createGameState({
@@ -342,6 +377,7 @@ test("Pós-flop: primeiro a agir após o dealer", () => {
   assert.equal(result.uid, "player2");
 });
 
+
 test("Deve ignorar jogador all-in na escolha do primeiro a agir", () => {
   const gameState = createGameState({
     players: [
@@ -353,8 +389,7 @@ test("Deve ignorar jogador all-in na escolha do primeiro a agir", () => {
       createPlayer("player3", 2)
     ],
     dealerSeat: 0,
-    bigBlindSeat: 2,
-    street: "preflop"
+    bigBlindSeat: 2
   });
 
   const result = getFirstActor(gameState);
@@ -362,11 +397,14 @@ test("Deve ignorar jogador all-in na escolha do primeiro a agir", () => {
   assert.equal(result.uid, "player2");
 });
 
+
 test("Deve retornar null quando não há jogadores suficientes na mão", () => {
   const gameState = createGameState({
     players: [
       createPlayer("player1", 0),
-      createPlayer("player2", 1, { folded: true })
+      createPlayer("player2", 1, {
+        folded: true
+      })
     ]
   });
 
@@ -390,11 +428,14 @@ test("Deve montar a ordem de ação do pré-flop", () => {
   ]);
 });
 
+
 test("Deve excluir jogadores que não podem agir da ordem", () => {
   const gameState = createGameState({
     players: [
       createPlayer("player1", 0),
-      createPlayer("player2", 1, { folded: true }),
+      createPlayer("player2", 1, {
+        folded: true
+      }),
       createPlayer("player3", 2)
     ]
   });
@@ -402,8 +443,8 @@ test("Deve excluir jogadores que não podem agir da ordem", () => {
   const result = getActionOrder(gameState);
 
   assert.deepEqual(result, [
-    "player3",
-    "player1"
+    "player1",
+    "player3"
   ]);
 });
 
@@ -423,6 +464,7 @@ test("Deve identificar jogadores que ainda não agiram", () => {
   );
 });
 
+
 test("Deve excluir o jogador atual da lista de pendentes", () => {
   const gameState = createGameState();
 
@@ -437,28 +479,23 @@ test("Deve excluir o jogador atual da lista de pendentes", () => {
   );
 });
 
+
 test("Deve considerar pendente quem ainda não igualou a aposta", () => {
   const gameState = createGameState({
-    betting: {
-      players: [
-        createPlayer("player1", 0, {
-          acted: true,
-          bet: 100
-        }),
-        createPlayer("player2", 1, {
-          acted: true,
-          bet: 50
-        }),
-        createPlayer("player3", 2, {
-          acted: true,
-          bet: 100
-        })
-      ],
-      currentBet: 100,
-      bringIn: 0,
-      pot: 250,
-      roundComplete: false
-    }
+    players: [
+      createPlayer("player1", 0, {
+        acted: true,
+        bet: 100
+      }),
+      createPlayer("player2", 1, {
+        acted: true,
+        bet: 50
+      }),
+      createPlayer("player3", 2, {
+        acted: true,
+        bet: 100
+      })
+    ]
   });
 
   const result = getPendingActors(gameState);
@@ -468,11 +505,14 @@ test("Deve considerar pendente quem ainda não igualou a aposta", () => {
   );
 });
 
+
 test("Deve ignorar jogadores que não podem agir", () => {
   const gameState = createGameState({
     players: [
       createPlayer("player1", 0),
-      createPlayer("player2", 1, { folded: true }),
+      createPlayer("player2", 1, {
+        folded: true
+      }),
       createPlayer("player3", 2)
     ]
   });
@@ -491,21 +531,18 @@ test("Deve ignorar jogadores que não podem agir", () => {
 
 test("Deve reconhecer uma rodada de apostas concluída", () => {
   const gameState = createGameState({
-    betting: {
-      players: [
-        createPlayer("player1", 0, { acted: true }),
-        createPlayer("player2", 1, { acted: true }),
-        createPlayer("player3", 2, { acted: true })
-      ],
-      currentBet: 0,
-      bringIn: 0,
-      pot: 0,
-      roundComplete: true
-    }
+    players: [
+      createPlayer("player1", 0, { acted: true }),
+      createPlayer("player2", 1, { acted: true }),
+      createPlayer("player3", 2, { acted: true })
+    ]
   });
+
+  gameState.betting.roundComplete = true;
 
   assert.equal(isTurnRoundComplete(gameState), true);
 });
+
 
 test("Deve reconhecer uma rodada de apostas incompleta", () => {
   const gameState = createGameState();
@@ -528,24 +565,16 @@ test("Deve avançar para o próximo jogador pendente", () => {
   assert.equal(result.bettingComplete, false);
 });
 
+
 test("Deve ignorar jogador que já desistiu ao avançar turno", () => {
   const gameState = createGameState({
     players: [
       createPlayer("player1", 0),
-      createPlayer("player2", 1, { folded: true }),
+      createPlayer("player2", 1, {
+        folded: true
+      }),
       createPlayer("player3", 2)
-    ],
-    betting: {
-      players: [
-        createPlayer("player1", 0),
-        createPlayer("player2", 1, { folded: true }),
-        createPlayer("player3", 2)
-      ],
-      currentBet: 0,
-      bringIn: 0,
-      pot: 0,
-      roundComplete: false
-    }
+    ]
   });
 
   const result = advanceTurn(gameState);
@@ -553,20 +582,17 @@ test("Deve ignorar jogador que já desistiu ao avançar turno", () => {
   assert.equal(result.currentTurnUid, "player3");
 });
 
+
 test("Deve limpar o turno quando a rodada estiver concluída", () => {
   const gameState = createGameState({
-    betting: {
-      players: [
-        createPlayer("player1", 0, { acted: true }),
-        createPlayer("player2", 1, { acted: true }),
-        createPlayer("player3", 2, { acted: true })
-      ],
-      currentBet: 0,
-      bringIn: 0,
-      pot: 0,
-      roundComplete: true
-    }
+    players: [
+      createPlayer("player1", 0, { acted: true }),
+      createPlayer("player2", 1, { acted: true }),
+      createPlayer("player3", 2, { acted: true })
+    ]
   });
+
+  gameState.betting.roundComplete = true;
 
   const result = advanceTurn(gameState);
 
@@ -575,6 +601,7 @@ test("Deve limpar o turno quando a rodada estiver concluída", () => {
   assert.equal(result.bettingComplete, true);
 });
 
+
 test("Não deve avançar turno durante o showdown", () => {
   const gameState = createGameState({
     status: "showdown"
@@ -582,6 +609,7 @@ test("Não deve avançar turno durante o showdown", () => {
 
   assert.throws(() => advanceTurn(gameState));
 });
+
 
 test("Não deve avançar turno com partida finalizada", () => {
   const gameState = createGameState({
@@ -606,10 +634,13 @@ test("Deve atribuir o primeiro turno corretamente", () => {
   assert.equal(result.bettingComplete, false);
 });
 
+
 test("Deve marcar a rodada como concluída sem jogador apto", () => {
   const gameState = createGameState({
     players: [
-      createPlayer("player1", 0, { folded: true }),
+      createPlayer("player1", 0, {
+        folded: true
+      }),
       createPlayer("player2", 1, {
         allIn: true,
         chips: 0
@@ -632,27 +663,36 @@ test("Deve marcar a rodada como concluída sem jogador apto", () => {
 test("Deve sincronizar fichas e contribuições dos jogadores", () => {
   const gameState = createGameState();
 
-  gameState.betting.players[0].chips = 700;
-  gameState.betting.players[0].bet = 100;
-  gameState.betting.players[0].totalContribution = 200;
+  const bettingPlayer = gameState.betting.players.player1;
+
+  bettingPlayer.chips = 700;
+  bettingPlayer.bet = 100;
+  bettingPlayer.totalContribution = 200;
+
+  gameState.betting.pot = 300;
+  gameState.betting.currentBet = 100;
 
   syncTurnWithBetting(gameState);
 
   assert.equal(gameState.players[0].chips, 700);
   assert.equal(gameState.players[0].bet, 100);
+
   assert.equal(
     gameState.players[0].totalContribution,
     200
   );
 });
 
+
 test("Deve sincronizar flags dos jogadores", () => {
   const gameState = createGameState();
 
-  gameState.betting.players[0].folded = true;
-  gameState.betting.players[1].allIn = true;
-  gameState.betting.players[1].chips = 0;
-  gameState.betting.players[2].sittingOut = true;
+  gameState.betting.players.player1.folded = true;
+
+  gameState.betting.players.player2.allIn = true;
+  gameState.betting.players.player2.chips = 0;
+
+  gameState.betting.players.player3.sittingOut = true;
 
   syncTurnWithBetting(gameState);
 
@@ -661,30 +701,29 @@ test("Deve sincronizar flags dos jogadores", () => {
   assert.equal(gameState.players[2].sittingOut, true);
 });
 
+
 test("Deve sincronizar pote, aposta atual e conclusão da rodada", () => {
   const gameState = createGameState({
-    betting: {
-      players: [
-        createPlayer("player1", 0, {
-          bet: 100,
-          totalContribution: 100
-        }),
-        createPlayer("player2", 1, {
-          bet: 100,
-          totalContribution: 100
-        }),
-        createPlayer("player3", 2)
-      ],
-      currentBet: 100,
-      bringIn: 0,
-      pot: 300,
-      roundComplete: true
-    }
+    players: [
+      createPlayer("player1", 0, {
+        bet: 100,
+        acted: true
+      }),
+      createPlayer("player2", 1, {
+        bet: 100,
+        acted: true
+      }),
+      createPlayer("player3", 2, {
+        acted: true
+      })
+    ]
   });
+
+  gameState.betting.roundComplete = true;
 
   syncTurnWithBetting(gameState);
 
   assert.equal(gameState.currentBet, 100);
-  assert.equal(gameState.pot, 300);
+  assert.equal(gameState.pot, 200);
   assert.equal(gameState.bettingComplete, true);
 });
