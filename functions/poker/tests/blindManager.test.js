@@ -1,4 +1,3 @@
-
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
@@ -156,9 +155,10 @@ test("Blinds já pagos devem impedir novo pagamento", () => {
 
 
 test("Pote anterior deve impedir pagamento dos blinds", () => {
-  const state = createState({
-    pot: 100
-  });
+  const state = createState();
+
+  state.players.player1.totalContribution = 100;
+  state.pot = 100;
 
   assert.throws(
     () => validateBlindState(state),
@@ -168,9 +168,13 @@ test("Pote anterior deve impedir pagamento dos blinds", () => {
 
 
 test("Aposta anterior deve impedir pagamento dos blinds", () => {
-  const state = createState({
-    currentBet: 100
-  });
+  const state = createState();
+
+  state.players.player1.bet = 100;
+  state.players.player1.totalContribution = 100;
+
+  state.pot = 100;
+  state.currentBet = 100;
 
   assert.throws(
     () => validateBlindState(state),
@@ -180,9 +184,10 @@ test("Aposta anterior deve impedir pagamento dos blinds", () => {
 
 
 test("Bring-in anterior deve impedir pagamento dos blinds", () => {
-  const state = createState({
-    bringIn: 100
-  });
+  const state = createState();
+
+  state.bringIn = 100;
+  state.currentBet = 100;
 
   assert.throws(
     () => validateBlindState(state),
@@ -386,7 +391,7 @@ test("Estado original deve permanecer intacto quando o segundo blind falhar", ()
       100,
       200
     ),
-    /all-in/
+    /Jogador não pode pagar o blind/
   );
 
   assert.deepEqual(state, originalState);
