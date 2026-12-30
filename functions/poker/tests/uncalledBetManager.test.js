@@ -139,6 +139,11 @@ test("Deve rejeitar contribuição negativa", () => {
     createPlayer("A", -100)
   ]);
 
+  // Mantém o pote válido para que a validação
+  // alcance especificamente a contribuição negativa.
+  state.pot = 0;
+  state.betting.pot = 0;
+
   assert.throws(
     () => validateUncalledBetState(state),
     /Contribuição total inválida/
@@ -391,9 +396,14 @@ test("Deve rejeitar devolução superior ao pote", () => {
     createPlayer("A", 100)
   ]);
 
+  // A devolução não excede a contribuição,
+  // mas excede o valor disponível no pote.
+  state.pot = 25;
+  state.betting.pot = 25;
+
   assert.throws(
     () => refundUncalledBet(state, {
-      amount: 200,
+      amount: 50,
       uid: "A"
     }),
     /excede o valor disponível no pote/
