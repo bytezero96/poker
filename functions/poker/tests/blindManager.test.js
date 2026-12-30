@@ -173,7 +173,7 @@ test("Aposta anterior deve impedir pagamento dos blinds", () => {
   state.players.player1.bet = 100;
   state.players.player1.totalContribution = 100;
 
-  state.pot = 100;
+  state.pot = 200;
   state.currentBet = 100;
 
   assert.throws(
