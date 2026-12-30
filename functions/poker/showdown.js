@@ -23,14 +23,22 @@ const {
 
 
 /* =========================================================
-   01. VALIDAR JOGADORES
+   01. CONSTANTES
+========================================================= */
+
+const MAX_PLAYERS = 6;
+const TABLE_SEATS = 6;
+
+
+/* =========================================================
+   02. VALIDAR JOGADORES
 ========================================================= */
 
 function validateShowdownPlayers(players) {
   if (
     !Array.isArray(players) ||
     players.length < 2 ||
-    players.length > 6
+    players.length > MAX_PLAYERS
   ) {
     throw new Error(
       "Lista de jogadores inválida."
@@ -38,15 +46,25 @@ function validateShowdownPlayers(players) {
   }
 
   const uids = new Set();
+  const seats = new Set();
 
   for (const player of players) {
     if (
       !player ||
+      typeof player !== "object" ||
+      Array.isArray(player)
+    ) {
+      throw new Error(
+        "Dados de jogador inválidos no showdown."
+      );
+    }
+
+    if (
       typeof player.uid !== "string" ||
       !player.uid.trim()
     ) {
       throw new Error(
-        "Jogador inválido no showdown."
+        "Jogador com identificador inválido."
       );
     }
 
@@ -59,14 +77,30 @@ function validateShowdownPlayers(players) {
     if (
       !Number.isInteger(player.seat) ||
       player.seat < 0 ||
-      player.seat > 5
+      player.seat >= TABLE_SEATS
     ) {
       throw new Error(
         "Assento inválido no showdown."
       );
     }
 
+    if (seats.has(player.seat)) {
+      throw new Error(
+        "Existem jogadores no mesmo assento."
+      );
+    }
+
+    if (
+      typeof player.folded !== "boolean" ||
+      typeof player.sittingOut !== "boolean"
+    ) {
+      throw new Error(
+        "Estado de participação inválido."
+      );
+    }
+
     uids.add(player.uid);
+    seats.add(player.seat);
   }
 
   return true;
@@ -74,10 +108,37 @@ function validateShowdownPlayers(players) {
 
 
 /* =========================================================
-   02. AVALIAR A MÃO DE UM JOGADOR
+   03. VALIDAR CARTAS COMUNITÁRIAS
+========================================================= */
+
+function validateCommunityCards(communityCards) {
+  if (
+    !Array.isArray(communityCards) ||
+    communityCards.length !== 5
+  ) {
+    throw new Error(
+      "O showdown exige cinco cartas comunitárias."
+    );
+  }
+
+  return true;
+}
+
+
+/* =========================================================
+   04. AVALIAR A MÃO DE UM JOGADOR
 ========================================================= */
 
 function evaluatePlayerHand(player, communityCards) {
+  if (
+    !player ||
+    typeof player.uid !== "string"
+  ) {
+    throw new Error(
+      "Jogador inválido para avaliação."
+    );
+  }
+
   if (
     !Array.isArray(player.holeCards) ||
     player.holeCards.length !== 2
@@ -94,6 +155,16 @@ function evaluatePlayerHand(player, communityCards) {
 
   const hand = evaluateBestHand(cards);
 
+  if (
+    !hand ||
+    !Array.isArray(hand.score) ||
+    typeof hand.name !== "string"
+  ) {
+    throw new Error(
+      `Resultado de avaliação inválido para ${player.uid}.`
+    );
+  }
+
   return {
     uid: player.uid,
     name: player.name || "Jogador",
@@ -109,7 +180,7 @@ function evaluatePlayerHand(player, communityCards) {
 
 
 /* =========================================================
-   03. IDENTIFICAR VENCEDORES
+   05. IDENTIFICAR VENCEDORES
 ========================================================= */
 
 function findWinners(evaluatedPlayers) {
@@ -142,20 +213,12 @@ function findWinners(evaluatedPlayers) {
 
 
 /* =========================================================
-   04. AVALIAR SHOWDOWN GERAL
+   06. AVALIAR SHOWDOWN GERAL
 ========================================================= */
 
 function evaluateShowdown(players, communityCards) {
   validateShowdownPlayers(players);
-
-  if (
-    !Array.isArray(communityCards) ||
-    communityCards.length !== 5
-  ) {
-    throw new Error(
-      "O showdown exige cinco cartas comunitárias."
-    );
-  }
+  validateCommunityCards(communityCards);
 
   const contenders = players.filter(player => {
     return (
@@ -194,30 +257,34 @@ function evaluateShowdown(players, communityCards) {
 
 
 /* =========================================================
-   05. ORDENAR ASSENTOS PARA FICHAS ÍMPARES
+   07. ORDENAR ASSENTOS PARA FICHAS ÍMPARES
 ========================================================= */
 
-// A ficha ímpar vai para o primeiro vencedor
-// no sentido horário, à esquerda do dealer.
+// A distribuição de fichas ímpares começa
+// pelo primeiro vencedor à esquerda do dealer.
 
 function getSeatOrder(players, dealerSeat) {
   if (
     !Number.isInteger(dealerSeat) ||
     dealerSeat < 0 ||
-    dealerSeat > 5
+    dealerSeat >= TABLE_SEATS
   ) {
     throw new Error(
       "Posição do dealer inválida."
     );
   }
 
+  validateShowdownPlayers(players);
+
   return [...players]
     .sort((a, b) => {
       const distanceA =
-        (a.seat - dealerSeat + 6) % 6;
+        (a.seat - dealerSeat + TABLE_SEATS) %
+        TABLE_SEATS;
 
       const distanceB =
-        (b.seat - dealerSeat + 6) % 6;
+        (b.seat - dealerSeat + TABLE_SEATS) %
+        TABLE_SEATS;
 
       return distanceA - distanceB;
     })
@@ -226,7 +293,7 @@ function getSeatOrder(players, dealerSeat) {
 
 
 /* =========================================================
-   06. CALCULAR CONTRIBUIÇÕES
+   08. CALCULAR CONTRIBUIÇÕES
 ========================================================= */
 
 function getContributions(betting) {
@@ -246,11 +313,21 @@ function getContributions(betting) {
   for (const [uid, player] of Object.entries(
     betting.players
   )) {
-    const totalContribution =
-      player.totalContribution ?? 0;
+    if (
+      typeof uid !== "string" ||
+      !uid.trim() ||
+      !player ||
+      typeof player !== "object"
+    ) {
+      throw new Error(
+        "Registro financeiro de jogador inválido."
+      );
+    }
 
-    const currentBet =
-      player.bet ?? 0;
+    const totalContribution =
+      player.totalContribution;
+
+    const currentBet = player.bet;
 
     if (
       !Number.isSafeInteger(totalContribution) ||
@@ -280,10 +357,20 @@ function getContributions(betting) {
 
 
 /* =========================================================
-   07. SOMAR VALORES FINANCEIROS
+   09. SOMAR VALORES FINANCEIROS
 ========================================================= */
 
 function sumAmounts(values) {
+  if (
+    !values ||
+    typeof values !== "object" ||
+    Array.isArray(values)
+  ) {
+    throw new Error(
+      "Valores financeiros inválidos."
+    );
+  }
+
   let total = 0;
 
   for (const amount of Object.values(values)) {
@@ -310,12 +397,35 @@ function sumAmounts(values) {
 
 
 /* =========================================================
-   08. IDENTIFICAR DEVOLUÇÕES NÃO CORRESPONDIDAS
+   10. IDENTIFICAR DEVOLUÇÕES NÃO CORRESPONDIDAS
 ========================================================= */
 
 function calculateUncalledRefunds(contributions) {
-  const entries = Object.entries(contributions)
-    .sort((a, b) => b[1] - a[1]);
+  if (
+    !contributions ||
+    typeof contributions !== "object" ||
+    Array.isArray(contributions)
+  ) {
+    throw new Error(
+      "Contribuições inválidas para cálculo de devolução."
+    );
+  }
+
+  const entries = Object.entries(contributions);
+
+  for (const [uid, amount] of entries) {
+    if (
+      !uid.trim() ||
+      !Number.isSafeInteger(amount) ||
+      amount < 0
+    ) {
+      throw new Error(
+        "Contribuição inválida para cálculo de devolução."
+      );
+    }
+  }
+
+  entries.sort((a, b) => b[1] - a[1]);
 
   const refunds = {};
 
@@ -328,10 +438,11 @@ function calculateUncalledRefunds(contributions) {
   const secondHighestAmount = entries[1][1];
 
   /*
-   * Uma contribuição que ultrapassa todas as
-   * demais é uma aposta não correspondida.
+   * Se apenas um jogador possui a maior contribuição,
+   * a diferença acima da segunda maior contribuição
+   * não foi correspondida.
    *
-   * A diferença retorna ao seu proprietário.
+   * Esse valor deve retornar ao jogador.
    */
 
   if (highestAmount > secondHighestAmount) {
@@ -344,7 +455,7 @@ function calculateUncalledRefunds(contributions) {
 
 
 /* =========================================================
-   09. AVALIAR UM SIDE POT
+   11. AVALIAR UM SIDE POT
 ========================================================= */
 
 function evaluateSidePot(
@@ -352,6 +463,19 @@ function evaluateSidePot(
   evaluatedPlayers,
   seatOrder
 ) {
+  if (
+    !pot ||
+    typeof pot !== "object" ||
+    !Number.isSafeInteger(pot.amount) ||
+    pot.amount <= 0 ||
+    !Array.isArray(pot.eligiblePlayers) ||
+    pot.eligiblePlayers.length === 0
+  ) {
+    throw new Error(
+      "Estrutura de side pot inválida."
+    );
+  }
+
   const eligiblePlayers = evaluatedPlayers.filter(
     player => pot.eligiblePlayers.includes(player.uid)
   );
@@ -370,6 +494,16 @@ function evaluateSidePot(
     seatOrder
   );
 
+  if (
+    !distribution ||
+    !distribution.payouts ||
+    distribution.amount !== pot.amount
+  ) {
+    throw new Error(
+      `Distribuição inválida do pote ${pot.id}.`
+    );
+  }
+
   return {
     ...distribution,
 
@@ -383,7 +517,7 @@ function evaluateSidePot(
 
 
 /* =========================================================
-   10. DISTRIBUIR TODOS OS POTES E DEVOLUÇÕES
+   12. DISTRIBUIR TODOS OS POTES E DEVOLUÇÕES
 ========================================================= */
 
 function distributeAllPots(
@@ -401,15 +535,37 @@ function distributeAllPots(
 
   let totalPotDistributed = 0;
 
-  const distributions = pots.map(pot => {
+  const distributions = [];
+
+  for (const pot of pots) {
     const result = evaluateSidePot(
       pot,
       evaluatedPlayers,
       seatOrder
     );
 
+    const resultPayouts = result.payouts;
+
+    if (
+      !resultPayouts ||
+      typeof resultPayouts !== "object" ||
+      Array.isArray(resultPayouts)
+    ) {
+      throw new Error(
+        "Pagamentos de side pot inválidos."
+      );
+    }
+
+    if (
+      sumAmounts(resultPayouts) !== pot.amount
+    ) {
+      throw new Error(
+        `Pagamentos do pote ${pot.id} não correspondem ao seu valor.`
+      );
+    }
+
     for (const [uid, amount] of Object.entries(
-      result.payouts
+      resultPayouts
     )) {
       payouts[uid] =
         (payouts[uid] || 0) + amount;
@@ -429,12 +585,13 @@ function distributeAllPots(
       );
     }
 
-    return result;
-  });
+    distributions.push(result);
+  }
 
   /*
-   * Recuperar devoluções calculadas pelo
-   * módulo sidePots.js.
+   * O módulo sidePots.js anexa as devoluções
+   * à lista de potes por meio de propriedades
+   * não enumeráveis.
    */
 
   const refunds = pots.refunds || {};
@@ -457,8 +614,8 @@ function distributeAllPots(
   }
 
   /*
-   * As devoluções também retornam ao saldo
-   * do jogador, mesmo que ele tenha desistido.
+   * Devoluções retornam ao saldo original,
+   * inclusive quando o jogador não venceu.
    */
 
   for (const [uid, amount] of Object.entries(refunds)) {
@@ -513,7 +670,7 @@ function distributeAllPots(
 
 
 /* =========================================================
-   11. PREPARAR ESTADO FINANCEIRO FINAL
+   13. PREPARAR ESTADO FINANCEIRO FINAL
 ========================================================= */
 
 function createFinishedGameState(
@@ -521,10 +678,32 @@ function createFinishedGameState(
   payouts,
   result
 ) {
+  if (
+    !payouts ||
+    typeof payouts !== "object" ||
+    Array.isArray(payouts)
+  ) {
+    throw new Error(
+      "Pagamentos finais inválidos."
+    );
+  }
+
+  const bettingPlayers = gameState.betting.players;
+
+  const payoutTotal = sumAmounts(payouts);
+
+  const originalPot = gameState.betting.pot;
+
+  if (payoutTotal !== originalPot) {
+    throw new Error(
+      "Os pagamentos finais não correspondem ao pote original."
+    );
+  }
+
   const updatedBettingPlayers = {};
 
   for (const [uid, player] of Object.entries(
-    gameState.betting.players
+    bettingPlayers
   )) {
     const payout = payouts[uid] || 0;
 
@@ -560,6 +739,15 @@ function createFinishedGameState(
     };
   }
 
+  // Impede pagamentos para jogadores inexistentes.
+  for (const uid of Object.keys(payouts)) {
+    if (!bettingPlayers[uid]) {
+      throw new Error(
+        `Pagamento destinado a jogador inexistente: ${uid}.`
+      );
+    }
+  }
+
   const updatedGameState = {
     ...gameState,
 
@@ -574,6 +762,8 @@ function createFinishedGameState(
       pot: 0,
 
       currentBet: 0,
+
+      bringIn: 0,
 
       currentTurnUid: null,
 
@@ -602,11 +792,14 @@ function createFinishedGameState(
 
 
 /* =========================================================
-   12. RESOLVER VITÓRIA POR DESISTÊNCIA
+   14. RESOLVER VITÓRIA POR DESISTÊNCIA
 ========================================================= */
 
 function resolveUncontestedPot(gameState, winner) {
-  if (!winner) {
+  if (
+    !winner ||
+    typeof winner.uid !== "string"
+  ) {
     throw new Error(
       "Vencedor da mão não identificado."
     );
@@ -625,9 +818,8 @@ function resolveUncontestedPot(gameState, winner) {
   }
 
   /*
-   * Mesmo em uma vitória por desistência,
-   * uma aposta não correspondida deve retornar
-   * ao jogador que a realizou.
+   * Uma aposta que não recebeu correspondência
+   * precisa ser devolvida antes do pagamento.
    */
 
   const refunds = calculateUncalledRefunds(
@@ -707,7 +899,7 @@ function resolveUncontestedPot(gameState, winner) {
 
 
 /* =========================================================
-   13. RESOLVER SHOWDOWN COMPLETO
+   15. RESOLVER SHOWDOWN COMPLETO
 ========================================================= */
 
 function resolveShowdown(gameState) {
@@ -750,7 +942,7 @@ function resolveShowdown(gameState) {
   }
 
   /*
-   * Showdown normal exige cinco cartas comunitárias.
+   * Showdown normal.
    */
 
   const showdown = evaluateShowdown(
@@ -779,10 +971,21 @@ function resolveShowdown(gameState) {
     })
     .map(player => player.uid);
 
+  /*
+   * O sidePots.js calcula os potes elegíveis
+   * e registra eventuais devoluções.
+   */
+
   const pots = calculateSidePots(
     contributions,
     foldedPlayers
   );
+
+  if (!Array.isArray(pots)) {
+    throw new Error(
+      "O cálculo dos side pots retornou um resultado inválido."
+    );
+  }
 
   const seatOrder = getSeatOrder(
     gameState.players,
@@ -834,7 +1037,7 @@ function resolveShowdown(gameState) {
 
 
 /* =========================================================
-   14. EXPORTAÇÕES
+   16. EXPORTAÇÕES
 ========================================================= */
 
 module.exports = {
