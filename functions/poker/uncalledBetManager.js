@@ -8,7 +8,7 @@
 
 
 /* =========================================================
-   01. VALIDAR ESTADO
+   01. VALIDAR ESTADO FINANCEIRO
 ========================================================= */
 
 function validateUncalledBetState(gameState) {
@@ -24,8 +24,11 @@ function validateUncalledBetState(gameState) {
     throw new Error("Betting Engine inválido.");
   }
 
-  if (!gameState.betting.players ||
-      typeof gameState.betting.players !== "object") {
+  if (
+    !gameState.betting.players ||
+    typeof gameState.betting.players !== "object" ||
+    Array.isArray(gameState.betting.players)
+  ) {
     throw new Error("Jogadores do Betting Engine inválidos.");
   }
 
@@ -33,7 +36,15 @@ function validateUncalledBetState(gameState) {
     throw new Error("Pote inválido.");
   }
 
+  if (
+    !Number.isSafeInteger(gameState.betting.pot) ||
+    gameState.betting.pot < 0
+  ) {
+    throw new Error("Pote do Betting Engine inválido.");
+  }
+
   const uids = new Set();
+  let contributionTotal = 0;
 
   for (const player of gameState.players) {
     if (!player || typeof player.uid !== "string" || !player.uid) {
@@ -55,6 +66,12 @@ function validateUncalledBetState(gameState) {
       player.totalContribution < 0
     ) {
       throw new Error("Contribuição total inválida.");
+    }
+
+    contributionTotal += player.totalContribution;
+
+    if (!Number.isSafeInteger(contributionTotal)) {
+      throw new Error("Total de contribuições excede o limite permitido.");
     }
 
     const bettingPlayer = gameState.betting.players[player.uid];
@@ -80,17 +97,47 @@ function validateUncalledBetState(gameState) {
     }
   }
 
+  // Impede jogadores extras no Betting Engine.
+  const bettingUids = Object.keys(gameState.betting.players);
+
+  if (
+    bettingUids.length !== uids.size ||
+    bettingUids.some(uid => !uids.has(uid))
+  ) {
+    throw new Error("Lista de jogadores divergente entre os motores.");
+  }
+
+  // A validação de contribuição individual ocorre antes
+  // desta verificação para identificar valores negativos.
+  if (contributionTotal !== gameState.pot) {
+    throw new Error("Soma das contribuições divergente do pote.");
+  }
+
+  if (gameState.betting.pot !== gameState.pot) {
+    throw new Error("Pote divergente entre os motores.");
+  }
+
   return true;
 }
 
 
 /* =========================================================
-   02. IDENTIFICAR CONTRIBUIÇÕES
+   02. IDENTIFICAR NÍVEIS DE CONTRIBUIÇÃO
 ========================================================= */
 
 function getContributionLevels(players) {
   if (!Array.isArray(players)) {
     throw new Error("Lista de jogadores inválida.");
+  }
+
+  for (const player of players) {
+    if (
+      !player ||
+      !Number.isSafeInteger(player.totalContribution) ||
+      player.totalContribution < 0
+    ) {
+      throw new Error("Contribuição total inválida.");
+    }
   }
 
   return players
@@ -104,6 +151,10 @@ function getContributionLevels(players) {
 ========================================================= */
 
 function calculateUncalledBet(players) {
+  if (!Array.isArray(players)) {
+    throw new Error("Lista de jogadores inválida.");
+  }
+
   const contributions = getContributionLevels(players);
 
   if (contributions.length === 0) {
@@ -129,8 +180,8 @@ function calculateUncalledBet(players) {
     player => player.totalContribution === highestContribution
   );
 
-  // Se mais de um jogador possui a maior contribuição,
-  // essa contribuição não é considerada não igualada.
+  // Uma contribuição máxima empatada não representa
+  // uma aposta individual não igualada.
   if (highestPlayers.length !== 1) {
     return {
       amount: 0,
@@ -146,20 +197,47 @@ function calculateUncalledBet(players) {
 
 
 /* =========================================================
-   04. DEVOLVER A APOSTA
+   04. VALIDAR DEVOLUÇÃO
 ========================================================= */
 
-function refundUncalledBet(gameState, refund) {
-  if (!refund || refund.amount === 0) {
-    return {
-      refunded: false,
-      amount: 0,
-      uid: null
-    };
+function validateRefund(gameState, refund) {
+  if (!gameState || typeof gameState !== "object") {
+    throw new Error("Estado do jogo inválido.");
+  }
+
+  if (!refund || typeof refund !== "object") {
+    throw new Error("Dados da devolução inválidos.");
+  }
+
+  if (
+    !Number.isSafeInteger(refund.amount) ||
+    refund.amount < 0
+  ) {
+    throw new Error("Valor da devolução inválido.");
+  }
+
+  if (refund.amount === 0) {
+    return null;
+  }
+
+  if (typeof refund.uid !== "string" || !refund.uid) {
+    throw new Error("UID da devolução inválido.");
+  }
+
+  if (!Array.isArray(gameState.players)) {
+    throw new Error("Lista de jogadores inválida.");
+  }
+
+  if (
+    !gameState.betting ||
+    !gameState.betting.players ||
+    typeof gameState.betting.players !== "object"
+  ) {
+    throw new Error("Betting Engine inválido.");
   }
 
   const player = gameState.players.find(
-    item => item.uid === refund.uid
+    item => item && item.uid === refund.uid
   );
 
   const bettingPlayer = gameState.betting.players[refund.uid];
@@ -168,8 +246,31 @@ function refundUncalledBet(gameState, refund) {
     throw new Error("Jogador da devolução não encontrado.");
   }
 
+  if (
+    !Number.isSafeInteger(player.totalContribution) ||
+    player.totalContribution < 0
+  ) {
+    throw new Error("Contribuição total inválida.");
+  }
+
   if (refund.amount > player.totalContribution) {
     throw new Error("Valor da devolução excede a contribuição.");
+  }
+
+  if (
+    !Number.isSafeInteger(player.chips) ||
+    player.chips < 0 ||
+    !Number.isSafeInteger(bettingPlayer.chips) ||
+    bettingPlayer.chips < 0
+  ) {
+    throw new Error("Saldo de fichas inválido.");
+  }
+
+  if (
+    player.chips !== bettingPlayer.chips ||
+    player.totalContribution !== bettingPlayer.totalContribution
+  ) {
+    throw new Error("Estado financeiro divergente entre os motores.");
   }
 
   if (
@@ -179,10 +280,51 @@ function refundUncalledBet(gameState, refund) {
     throw new Error("Saldo de fichas excede o limite permitido.");
   }
 
+  if (
+    !Number.isSafeInteger(gameState.pot) ||
+    gameState.pot < 0 ||
+    !Number.isSafeInteger(gameState.betting.pot) ||
+    gameState.betting.pot < 0
+  ) {
+    throw new Error("Pote inválido.");
+  }
+
   if (refund.amount > gameState.pot) {
     throw new Error("Devolução excede o valor disponível no pote.");
   }
 
+  if (refund.amount > gameState.betting.pot) {
+    throw new Error("Devolução excede o valor disponível no pote.");
+  }
+
+  return {
+    player,
+    bettingPlayer
+  };
+}
+
+
+/* =========================================================
+   05. DEVOLVER A APOSTA NÃO IGUALADA
+========================================================= */
+
+function refundUncalledBet(gameState, refund) {
+  const validated = validateRefund(gameState, refund);
+
+  if (!validated) {
+    return {
+      refunded: false,
+      amount: 0,
+      uid: null
+    };
+  }
+
+  const {
+    player,
+    bettingPlayer
+  } = validated;
+
+  // Todas as validações acontecem antes das alterações.
   player.chips += refund.amount;
   player.totalContribution -= refund.amount;
 
@@ -201,7 +343,35 @@ function refundUncalledBet(gameState, refund) {
 
 
 /* =========================================================
-   05. PROCESSAR APOSTA NÃO IGUALADA
+   06. CLONAR ESTADO FINANCEIRO
+========================================================= */
+
+function cloneFinancialState(gameState) {
+  return {
+    ...gameState,
+
+    players: gameState.players.map(
+      player => ({ ...player })
+    ),
+
+    betting: {
+      ...gameState.betting,
+
+      players: Object.fromEntries(
+        Object.entries(gameState.betting.players).map(
+          ([uid, player]) => [
+            uid,
+            { ...player }
+          ]
+        )
+      )
+    }
+  };
+}
+
+
+/* =========================================================
+   07. PROCESSAR APOSTA NÃO IGUALADA
 ========================================================= */
 
 function processUncalledBet(gameState) {
@@ -218,23 +388,17 @@ function processUncalledBet(gameState) {
     };
   }
 
-  const clonedState = {
-    ...gameState,
-    players: gameState.players.map(player => ({ ...player })),
-    betting: {
-      ...gameState.betting,
-      players: Object.fromEntries(
-        Object.entries(gameState.betting.players).map(
-          ([uid, player]) => [uid, { ...player }]
-        )
-      )
-    }
-  };
+  // A operação acontece em uma cópia.
+  // O estado original só recebe as alterações
+  // depois que todas as validações forem aprovadas.
+  const clonedState = cloneFinancialState(gameState);
 
   const result = refundUncalledBet(clonedState, refund);
 
+  // Confirma a integridade financeira após a devolução.
   validateUncalledBetState(clonedState);
 
+  // Commit do estado validado.
   Object.assign(gameState, clonedState);
 
   return {
@@ -245,7 +409,7 @@ function processUncalledBet(gameState) {
 
 
 /* =========================================================
-   06. EXPORTAÇÕES
+   08. EXPORTAÇÕES
 ========================================================= */
 
 module.exports = {
