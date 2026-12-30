@@ -3,6 +3,7 @@
    ROYAL FLUSH — TURN MANAGER
    Controle da ordem de ação dos jogadores
    Integração com Game State e Betting Engine
+   Executado exclusivamente no servidor
 ========================================================= */
 
 const {
@@ -144,11 +145,65 @@ function getFirstActor(gameState) {
   let referenceSeat;
 
   if (gameState.street === "preflop") {
-    referenceSeat =
-      inHand.length === 2
-        ? gameState.dealerSeat
-        : gameState.bigBlindSeat;
+
+    /*
+     * HEADS-UP:
+     * O dealer também é o Small Blind.
+     * Portanto, ele age primeiro no pré-flop.
+     */
+
+    if (inHand.length === 2) {
+      referenceSeat = gameState.dealerSeat;
+
+      if (
+        !Number.isInteger(referenceSeat) ||
+        referenceSeat < 0 ||
+        referenceSeat > 5
+      ) {
+        throw new Error(
+          "Posição do dealer inválida."
+        );
+      }
+
+      const dealer = players.find(
+        player => player.seat === referenceSeat
+      );
+
+      /*
+       * Se o dealer ainda pode agir,
+       * ele é o primeiro jogador.
+       */
+
+      if (dealer && canPlayerAct(dealer)) {
+        return dealer;
+      }
+
+      /*
+       * Se o dealer estiver all-in ou não puder
+       * agir, procuramos o próximo jogador apto.
+       */
+
+      return getNextActor(
+        players,
+        referenceSeat
+      );
+    }
+
+    /*
+     * MESA COM TRÊS OU MAIS JOGADORES:
+     * O primeiro a agir é o jogador seguinte
+     * ao Big Blind.
+     */
+
+    referenceSeat = gameState.bigBlindSeat;
+
   } else {
+
+    /*
+     * FLOP, TURN E RIVER:
+     * Primeiro jogador apto após o dealer.
+     */
+
     referenceSeat = gameState.dealerSeat;
   }
 
@@ -157,7 +212,9 @@ function getFirstActor(gameState) {
     referenceSeat < 0 ||
     referenceSeat > 5
   ) {
-    throw new Error("Posição de referência inválida.");
+    throw new Error(
+      "Posição de referência inválida."
+    );
   }
 
   return getNextActor(
@@ -223,7 +280,10 @@ function getPendingActors(
 
   const currentBet = gameState.betting.currentBet;
 
-  if (!Number.isSafeInteger(currentBet) || currentBet < 0) {
+  if (
+    !Number.isSafeInteger(currentBet) ||
+    currentBet < 0
+  ) {
     throw new Error("Aposta atual inválida.");
   }
 
@@ -260,8 +320,6 @@ function isTurnRoundComplete(gameState) {
     );
   }
 
-  // O Betting Engine é a autoridade
-  // sobre a conclusão da rodada.
   return isBettingRoundComplete(
     gameState.betting
   );
@@ -326,9 +384,6 @@ function advanceTurn(gameState) {
     pending.map(player => player.uid)
   );
 
-  // Percorre a mesa completa, não apenas os pendentes.
-  // Assim funciona mesmo quando resta somente
-  // um jogador apto a agir.
   const nextPlayer = getNextActor(
     gameState.players,
     currentPlayer.seat,
