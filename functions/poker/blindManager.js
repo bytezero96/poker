@@ -1,7 +1,8 @@
 
 /* =========================================================
    ROYAL FLUSH — BLIND MANAGER
-   Integração dos blinds ao Betting Engine
+   Gerenciamento dos blinds
+   Integração com o Betting Engine
    Texas Hold'em
    Executado exclusivamente no servidor
 ========================================================= */
@@ -27,28 +28,109 @@ function validateBlindValues(smallBlind, bigBlind) {
   ) {
     throw new Error("Valores dos blinds inválidos.");
   }
+
+  return true;
 }
 
 
 /* =========================================================
-   02. VALIDAR POSIÇÕES
+   02. VALIDAR ESTADO DE APOSTAS
+========================================================= */
+
+function validateBlindState(state) {
+  if (
+    !state ||
+    typeof state !== "object" ||
+    Array.isArray(state) ||
+    !state.players ||
+    typeof state.players !== "object" ||
+    Array.isArray(state.players)
+  ) {
+    throw new Error("Estado de apostas inválido.");
+  }
+
+  validateState(state);
+
+  if (state.blindsPosted === true) {
+    throw new Error("Os blinds desta mão já foram pagos.");
+  }
+
+  if (
+    state.pot !== 0 ||
+    state.currentBet !== 0 ||
+    state.bringIn !== 0
+  ) {
+    throw new Error(
+      "Os blinds só podem ser pagos no início das apostas."
+    );
+  }
+
+  for (const player of Object.values(state.players)) {
+    if (
+      player.bet !== 0 ||
+      player.totalContribution !== 0 ||
+      player.acted === true
+    ) {
+      throw new Error(
+        "Existem contribuições anteriores ao pagamento dos blinds."
+      );
+    }
+  }
+
+  return true;
+}
+
+
+/* =========================================================
+   03. VALIDAR POSIÇÕES DOS BLINDS
 ========================================================= */
 
 function validatePositions(state, positions) {
-  if (!positions || typeof positions !== "object") {
+  if (
+    !positions ||
+    typeof positions !== "object" ||
+    Array.isArray(positions)
+  ) {
     throw new Error("Posições dos blinds inválidas.");
   }
 
-  const smallBlindPlayer = state.players[positions.smallBlind];
-  const bigBlindPlayer = state.players[positions.bigBlind];
+  const smallBlindUid = positions.smallBlind;
+  const bigBlindUid = positions.bigBlind;
 
-  if (!smallBlindPlayer || !bigBlindPlayer) {
-    throw new Error("Jogadores dos blinds não encontrados.");
+  if (
+    typeof smallBlindUid !== "string" ||
+    typeof bigBlindUid !== "string" ||
+    !smallBlindUid ||
+    !bigBlindUid
+  ) {
+    throw new Error(
+      "Identificadores dos jogadores dos blinds inválidos."
+    );
   }
 
-  if (smallBlindPlayer.uid === bigBlindPlayer.uid) {
+  const smallBlindPlayer = state.players[smallBlindUid];
+  const bigBlindPlayer = state.players[bigBlindUid];
+
+  if (!smallBlindPlayer || !bigBlindPlayer) {
+    throw new Error(
+      "Jogadores dos blinds não encontrados."
+    );
+  }
+
+  if (smallBlindUid === bigBlindUid) {
     throw new Error(
       "Os blinds precisam pertencer a jogadores diferentes."
+    );
+  }
+
+  if (
+    smallBlindPlayer.folded ||
+    smallBlindPlayer.sittingOut ||
+    bigBlindPlayer.folded ||
+    bigBlindPlayer.sittingOut
+  ) {
+    throw new Error(
+      "Jogadores inativos não podem pagar os blinds."
     );
   }
 
@@ -60,70 +142,94 @@ function validatePositions(state, positions) {
 
 
 /* =========================================================
-   03. DISTRIBUIR BLINDS
+   04. CRIAR CÓPIA TEMPORÁRIA DO ESTADO
 ========================================================= */
 
-function postBlinds(state, positions, smallBlind, bigBlind) {
+function cloneBettingState(state) {
+  if (typeof structuredClone !== "function") {
+    throw new Error(
+      "O ambiente não oferece suporte a structuredClone."
+    );
+  }
+
+  return structuredClone(state);
+}
+
+
+/* =========================================================
+   05. CONFIRMAR ALTERAÇÕES
+========================================================= */
+
+function commitBettingState(originalState, updatedState) {
+  for (const key of Object.keys(originalState)) {
+    delete originalState[key];
+  }
+
+  Object.assign(originalState, updatedState);
+
+  return originalState;
+}
+
+
+/* =========================================================
+   06. PAGAR OS BLINDS
+========================================================= */
+
+function postBlinds(
+  state,
+  positions,
+  smallBlind,
+  bigBlind
+) {
   validateBlindValues(smallBlind, bigBlind);
 
-  if (!state || !state.players) {
-    throw new Error("Estado de apostas inválido.");
-  }
+  validateBlindState(state);
 
-  if (state.blindsPosted === true) {
-    throw new Error("Os blinds desta mão já foram pagos.");
-  }
-
-  validateState(state);
   validatePositions(state, positions);
 
-  /*
-   * O bringIn representa o valor nominal do
-   * Big Blind, independentemente das fichas
-   * efetivamente disponíveis para pagamento.
-   *
-   * Exemplo:
-   * Big Blind nominal: 200
-   * Fichas do jogador: 50
-   * Bring-in: 200
-   * Pagamento efetivo: 50
-   */
+  // Todas as alterações são realizadas em uma cópia.
+  const workingState = cloneBettingState(state);
 
-  state.bringIn = bigBlind;
+  // O valor nominal do big blind define o bring-in.
+  workingState.bringIn = bigBlind;
 
-  state.currentBet = Math.max(
-    state.currentBet,
+  workingState.currentBet = Math.max(
+    workingState.currentBet,
     bigBlind
   );
 
-  /*
-   * O Betting Engine desconta somente
-   * as fichas que cada jogador possui.
-   */
-
+  // Pagamento do small blind.
   const smallBlindPaid = postBlind(
-    state,
+    workingState,
     positions.smallBlind,
     smallBlind
   );
 
+  // Pagamento do big blind.
   const bigBlindPaid = postBlind(
-    state,
+    workingState,
     positions.bigBlind,
     bigBlind
   );
 
-  state.blindsPosted = true;
+  // Registrar a configuração dos blinds.
+  workingState.blindsPosted = true;
 
-  state.smallBlindAmount = smallBlind;
-  state.bigBlindAmount = bigBlind;
+  workingState.smallBlindAmount = smallBlind;
+  workingState.bigBlindAmount = bigBlind;
 
-  state.smallBlindPaid = smallBlindPaid;
-  state.bigBlindPaid = bigBlindPaid;
+  workingState.smallBlindPaid = smallBlindPaid;
+  workingState.bigBlindPaid = bigBlindPaid;
 
-  state.roundComplete = isBettingRoundComplete(state);
+  // Verificar se a rodada já está concluída.
+  workingState.roundComplete =
+    isBettingRoundComplete(workingState);
 
-  validateState(state);
+  // Validar o resultado antes de alterar o estado original.
+  validateState(workingState);
+
+  // Confirmar as alterações somente após todas as validações.
+  commitBettingState(state, workingState);
 
   return {
     state,
@@ -143,11 +249,12 @@ function postBlinds(state, positions, smallBlind, bigBlind) {
 
 
 /* =========================================================
-   04. EXPORTAÇÕES
+   07. EXPORTAÇÕES
 ========================================================= */
 
 module.exports = {
   validateBlindValues,
+  validateBlindState,
   validatePositions,
   postBlinds
 };
