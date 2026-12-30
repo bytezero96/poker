@@ -1,0 +1,685 @@
+
+/* =========================================================
+   ROYAL FLUSH — SHOWDOWN MANAGER
+   Gerenciamento do Showdown
+   Texas Hold'em
+   Executado exclusivamente no servidor
+========================================================= */
+
+const {
+  evaluateBestHand,
+  compareScores,
+  validateCards
+} = require("./handEvaluator");
+
+
+/* =========================================================
+   01. VALIDAR ESTADO DO SHOWDOWN
+========================================================= */
+
+function validateShowdownState(gameState) {
+  if (
+    !gameState ||
+    typeof gameState !== "object" ||
+    Array.isArray(gameState)
+  ) {
+    throw new Error("Estado da partida inválido.");
+  }
+
+  if (
+    gameState.street !== "showdown"
+  ) {
+    throw new Error(
+      "A partida precisa estar no showdown."
+    );
+  }
+
+  if (
+    !Array.isArray(gameState.players) ||
+    gameState.players.length < 2 ||
+    gameState.players.length > 6
+  ) {
+    throw new Error("Lista de jogadores inválida.");
+  }
+
+  if (!Array.isArray(gameState.communityCards)) {
+    throw new Error("Cartas comunitárias inválidas.");
+  }
+
+  if (
+    gameState.communityCards.length !== 5
+  ) {
+    throw new Error(
+      "O showdown exige cinco cartas comunitárias."
+    );
+  }
+
+  const uids = new Set();
+  const seats = new Set();
+
+  for (const player of gameState.players) {
+    if (
+      !player ||
+      typeof player.uid !== "string" ||
+      !player.uid.trim() ||
+      !Number.isInteger(player.seat) ||
+      player.seat < 0 ||
+      player.seat > 5
+    ) {
+      throw new Error("Dados de jogador inválidos.");
+    }
+
+    if (
+      uids.has(player.uid) ||
+      seats.has(player.seat)
+    ) {
+      throw new Error(
+        "Existem jogadores ou assentos duplicados."
+      );
+    }
+
+    uids.add(player.uid);
+    seats.add(player.seat);
+
+    if (
+      !Number.isSafeInteger(player.totalContribution) ||
+      player.totalContribution < 0
+    ) {
+      throw new Error(
+        `Contribuição inválida para ${player.uid}.`
+      );
+    }
+
+    if (
+      !Array.isArray(player.holeCards) ||
+      player.holeCards.length !== 2
+    ) {
+      if (player.folded !== true) {
+        throw new Error(
+          `Cartas privadas inválidas para ${player.uid}.`
+        );
+      }
+    }
+  }
+
+  return true;
+}
+
+
+/* =========================================================
+   02. VALIDAR CARTAS DA PARTIDA
+========================================================= */
+
+function validateShowdownCards(gameState) {
+  const allCards = [
+    ...gameState.communityCards
+  ];
+
+  for (const player of gameState.players) {
+    if (player.folded === true) {
+      continue;
+    }
+
+    allCards.push(...player.holeCards);
+  }
+
+  if (
+    allCards.length < 7 ||
+    allCards.length > 17
+  ) {
+    throw new Error(
+      "Quantidade de cartas inválida no showdown."
+    );
+  }
+
+  const uniqueCards = new Set();
+
+  for (const card of allCards) {
+    if (
+      !card ||
+      typeof card !== "object"
+    ) {
+      throw new Error("Carta inválida.");
+    }
+
+    const key = `${card.rank}_${card.suit}`;
+
+    if (uniqueCards.has(key)) {
+      throw new Error(
+        "O baralho contém cartas duplicadas."
+      );
+    }
+
+    uniqueCards.add(key);
+  }
+
+  return true;
+}
+
+
+/* =========================================================
+   03. IDENTIFICAR JOGADORES ELEGÍVEIS
+========================================================= */
+
+function getEligiblePlayers(players) {
+  if (!Array.isArray(players)) {
+    throw new Error("Lista de jogadores inválida.");
+  }
+
+  return players.filter(player => {
+    return (
+      player.folded !== true &&
+      player.sittingOut !== true
+    );
+  });
+}
+
+
+/* =========================================================
+   04. AVALIAR MÃOS DOS JOGADORES
+========================================================= */
+
+function evaluatePlayers(players, communityCards) {
+  if (
+    !Array.isArray(players) ||
+    !Array.isArray(communityCards)
+  ) {
+    throw new Error(
+      "Dados insuficientes para avaliar as mãos."
+    );
+  }
+
+  const evaluations = {};
+
+  for (const player of players) {
+    if (
+      player.folded === true ||
+      player.sittingOut === true
+    ) {
+      continue;
+    }
+
+    if (
+      !Array.isArray(player.holeCards) ||
+      player.holeCards.length !== 2
+    ) {
+      throw new Error(
+        `Cartas privadas inválidas para ${player.uid}.`
+      );
+    }
+
+    const cards = [
+      ...player.holeCards,
+      ...communityCards
+    ];
+
+    validateCards(cards);
+
+    const evaluation = evaluateBestHand(cards);
+
+    evaluations[player.uid] = {
+      uid: player.uid,
+      category: evaluation.category,
+      name: evaluation.name,
+      score: [...evaluation.score],
+      bestCards: [...evaluation.bestCards]
+    };
+  }
+
+  return evaluations;
+}
+
+
+/* =========================================================
+   05. IDENTIFICAR VENCEDORES
+========================================================= */
+
+function determineWinners(players, evaluations) {
+  if (
+    !Array.isArray(players) ||
+    !evaluations ||
+    typeof evaluations !== "object"
+  ) {
+    throw new Error(
+      "Dados inválidos para identificar vencedores."
+    );
+  }
+
+  if (players.length === 0) {
+    throw new Error(
+      "Nenhum jogador permanece na mão."
+    );
+  }
+
+  let bestScore = null;
+  let winners = [];
+
+  for (const player of players) {
+    const evaluation = evaluations[player.uid];
+
+    if (!evaluation) {
+      throw new Error(
+        `Avaliação ausente para ${player.uid}.`
+      );
+    }
+
+    if (
+      bestScore === null ||
+      compareScores(
+        evaluation.score,
+        bestScore
+      ) > 0
+    ) {
+      bestScore = evaluation.score;
+      winners = [player.uid];
+
+      continue;
+    }
+
+    if (
+      compareScores(
+        evaluation.score,
+        bestScore
+      ) === 0
+    ) {
+      winners.push(player.uid);
+    }
+  }
+
+  return winners;
+}
+
+
+/* =========================================================
+   06. ORDENAR VENCEDORES PELO ASSENTO
+========================================================= */
+
+function orderWinnersBySeat(
+  winners,
+  players,
+  dealerSeat
+) {
+  if (
+    !Array.isArray(winners) ||
+    !Array.isArray(players)
+  ) {
+    throw new Error(
+      "Dados inválidos para ordenar vencedores."
+    );
+  }
+
+  if (
+    !Number.isInteger(dealerSeat) ||
+    dealerSeat < 0 ||
+    dealerSeat > 5
+  ) {
+    throw new Error("Posição do dealer inválida.");
+  }
+
+  const winnerPlayers = players.filter(player => {
+    return winners.includes(player.uid);
+  });
+
+  return winnerPlayers
+    .sort((a, b) => {
+      const distanceA =
+        (a.seat - dealerSeat + 6) % 6;
+
+      const distanceB =
+        (b.seat - dealerSeat + 6) % 6;
+
+      return distanceA - distanceB;
+    })
+    .map(player => player.uid);
+}
+
+
+/* =========================================================
+   07. DIVIDIR VALOR ENTRE VENCEDORES
+========================================================= */
+
+function splitPot(
+  amount,
+  winners,
+  players,
+  dealerSeat
+) {
+  if (
+    !Number.isSafeInteger(amount) ||
+    amount < 0
+  ) {
+    throw new Error("Valor do pote inválido.");
+  }
+
+  if (
+    !Array.isArray(winners) ||
+    winners.length === 0
+  ) {
+    throw new Error(
+      "Não existem vencedores para dividir o pote."
+    );
+  }
+
+  const orderedWinners = orderWinnersBySeat(
+    winners,
+    players,
+    dealerSeat
+  );
+
+  const baseShare = Math.floor(
+    amount / orderedWinners.length
+  );
+
+  let remainder =
+    amount % orderedWinners.length;
+
+  const payouts = {};
+
+  for (const uid of orderedWinners) {
+    payouts[uid] = baseShare;
+  }
+
+  // As fichas indivisíveis são distribuídas
+  // em ordem, começando à esquerda do dealer.
+  for (const uid of orderedWinners) {
+    if (remainder <= 0) {
+      break;
+    }
+
+    payouts[uid] += 1;
+    remainder--;
+  }
+
+  return payouts;
+}
+
+
+/* =========================================================
+   08. CONSTRUIR POTES E POTES PARALELOS
+========================================================= */
+
+function buildSidePots(players) {
+  if (
+    !Array.isArray(players) ||
+    players.length === 0
+  ) {
+    throw new Error("Lista de jogadores inválida.");
+  }
+
+  const contributionLevels = [
+    ...new Set(
+      players
+        .map(player => player.totalContribution)
+        .filter(amount => amount > 0)
+    )
+  ].sort((a, b) => a - b);
+
+  const pots = [];
+  let previousLevel = 0;
+
+  for (const level of contributionLevels) {
+    const contributors = players.filter(player => {
+      return player.totalContribution >= level;
+    });
+
+    const eligiblePlayers = contributors.filter(player => {
+      return (
+        player.folded !== true &&
+        player.sittingOut !== true
+      );
+    });
+
+    const contributionPerPlayer =
+      level - previousLevel;
+
+    const amount =
+      contributionPerPlayer * contributors.length;
+
+    if (!Number.isSafeInteger(amount)) {
+      throw new Error(
+        "Valor do pote excede o limite seguro."
+      );
+    }
+
+    if (amount > 0) {
+      if (eligiblePlayers.length === 0) {
+        throw new Error(
+          "Pote sem jogadores elegíveis."
+        );
+      }
+
+      pots.push({
+        index: pots.length,
+        amount,
+        contributionLevel: level,
+        eligiblePlayers: eligiblePlayers.map(
+          player => player.uid
+        )
+      });
+    }
+
+    previousLevel = level;
+  }
+
+  return pots;
+}
+
+
+/* =========================================================
+   09. CALCULAR DISTRIBUIÇÃO DOS POTES
+========================================================= */
+
+function distributeSidePots(
+  pots,
+  players,
+  evaluations,
+  dealerSeat
+) {
+  if (
+    !Array.isArray(pots) ||
+    !Array.isArray(players)
+  ) {
+    throw new Error(
+      "Dados inválidos para distribuição dos potes."
+    );
+  }
+
+  const payouts = {};
+
+  for (const player of players) {
+    payouts[player.uid] = 0;
+  }
+
+  const results = [];
+
+  for (const pot of pots) {
+    const eligiblePlayers = players.filter(player => {
+      return pot.eligiblePlayers.includes(player.uid);
+    });
+
+    if (eligiblePlayers.length === 0) {
+      throw new Error(
+        "Pote sem jogadores elegíveis."
+      );
+    }
+
+    let winners;
+
+    if (eligiblePlayers.length === 1) {
+      winners = [eligiblePlayers[0].uid];
+    } else {
+      winners = determineWinners(
+        eligiblePlayers,
+        evaluations
+      );
+    }
+
+    const potPayouts = splitPot(
+      pot.amount,
+      winners,
+      eligiblePlayers,
+      dealerSeat
+    );
+
+    for (const [uid, amount] of Object.entries(
+      potPayouts
+    )) {
+      payouts[uid] += amount;
+    }
+
+    results.push({
+      index: pot.index,
+      amount: pot.amount,
+      eligiblePlayers: [...pot.eligiblePlayers],
+      winners,
+      payouts: potPayouts
+    });
+  }
+
+  return {
+    pots: results,
+    payouts
+  };
+}
+
+
+/* =========================================================
+   10. CALCULAR VALOR TOTAL DO POTE
+========================================================= */
+
+function calculateTotalPot(players) {
+  if (!Array.isArray(players)) {
+    throw new Error("Lista de jogadores inválida.");
+  }
+
+  const total = players.reduce((sum, player) => {
+    const contribution = player.totalContribution;
+
+    if (
+      !Number.isSafeInteger(contribution) ||
+      contribution < 0
+    ) {
+      throw new Error(
+        `Contribuição inválida para ${player.uid}.`
+      );
+    }
+
+    const nextTotal = sum + contribution;
+
+    if (!Number.isSafeInteger(nextTotal)) {
+      throw new Error(
+        "Valor total do pote excede o limite seguro."
+      );
+    }
+
+    return nextTotal;
+  }, 0);
+
+  return total;
+}
+
+
+/* =========================================================
+   11. RESOLVER SHOWDOWN
+========================================================= */
+
+function resolveShowdown(gameState) {
+  validateShowdownState(gameState);
+
+  validateShowdownCards(gameState);
+
+  const eligiblePlayers = getEligiblePlayers(
+    gameState.players
+  );
+
+  if (eligiblePlayers.length === 0) {
+    throw new Error(
+      "Nenhum jogador permanece na mão."
+    );
+  }
+
+  const totalPot = calculateTotalPot(
+    gameState.players
+  );
+
+  const sidePots = buildSidePots(
+    gameState.players
+  );
+
+  const calculatedPot = sidePots.reduce(
+    (total, pot) => total + pot.amount,
+    0
+  );
+
+  if (calculatedPot !== totalPot) {
+    throw new Error(
+      "Distribuição dos potes inconsistente."
+    );
+  }
+
+  let evaluations = {};
+
+  if (eligiblePlayers.length > 1) {
+    evaluations = evaluatePlayers(
+      eligiblePlayers,
+      gameState.communityCards
+    );
+  }
+
+  const distribution = distributeSidePots(
+    sidePots,
+    gameState.players,
+    evaluations,
+    gameState.dealerSeat
+  );
+
+  const winners = [
+    ...new Set(
+      distribution.pots.flatMap(pot => pot.winners)
+    )
+  ];
+
+  return {
+    type:
+      eligiblePlayers.length === 1
+        ? "uncontested"
+        : "showdown",
+
+    totalPot,
+
+    winners,
+
+    evaluations,
+
+    pots: distribution.pots,
+
+    payouts: distribution.payouts,
+
+    payoutPending: true
+  };
+}
+
+
+/* =========================================================
+   12. EXPORTAÇÕES
+========================================================= */
+
+module.exports = {
+  validateShowdownState,
+  validateShowdownCards,
+
+  getEligiblePlayers,
+
+  evaluatePlayers,
+  determineWinners,
+
+  orderWinnersBySeat,
+  splitPot,
+
+  buildSidePots,
+  distributeSidePots,
+
+  calculateTotalPot,
+
+  resolveShowdown
+};
