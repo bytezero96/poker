@@ -26,9 +26,7 @@ function validateShowdownState(gameState) {
     throw new Error("Estado da partida inválido.");
   }
 
-  if (
-    gameState.street !== "showdown"
-  ) {
+  if (gameState.street !== "showdown") {
     throw new Error(
       "A partida precisa estar no showdown."
     );
@@ -42,11 +40,16 @@ function validateShowdownState(gameState) {
     throw new Error("Lista de jogadores inválida.");
   }
 
-  if (!Array.isArray(gameState.communityCards)) {
-    throw new Error("Cartas comunitárias inválidas.");
+  if (
+    !Number.isInteger(gameState.dealerSeat) ||
+    gameState.dealerSeat < 0 ||
+    gameState.dealerSeat > 5
+  ) {
+    throw new Error("Posição do dealer inválida.");
   }
 
   if (
+    !Array.isArray(gameState.communityCards) ||
     gameState.communityCards.length !== 5
   ) {
     throw new Error(
@@ -111,25 +114,55 @@ function validateShowdownState(gameState) {
 ========================================================= */
 
 function validateShowdownCards(gameState) {
+  if (
+    !gameState ||
+    !Array.isArray(gameState.communityCards) ||
+    !Array.isArray(gameState.players)
+  ) {
+    throw new Error("Dados de cartas inválidos.");
+  }
+
+  if (gameState.communityCards.length !== 5) {
+    throw new Error(
+      "O showdown exige cinco cartas comunitárias."
+    );
+  }
+
+  // Valida individualmente as cinco cartas comunitárias.
+  validateCards(gameState.communityCards);
+
   const allCards = [
     ...gameState.communityCards
   ];
 
   for (const player of gameState.players) {
-    if (player.folded === true) {
-      continue;
+    if (!player || !Array.isArray(player.holeCards)) {
+      if (player?.folded === true) {
+        continue;
+      }
+
+      throw new Error("Cartas privadas inválidas.");
     }
 
-    allCards.push(...player.holeCards);
-  }
+    if (player.holeCards.length !== 2) {
+      if (player.folded === true) {
+        continue;
+      }
 
-  if (
-    allCards.length < 7 ||
-    allCards.length > 17
-  ) {
-    throw new Error(
-      "Quantidade de cartas inválida no showdown."
-    );
+      throw new Error(
+        `Cartas privadas inválidas para ${player.uid}.`
+      );
+    }
+
+    // Valida cartas privadas e comunitárias juntas.
+    // Também identifica duplicidades dentro da mão.
+    validateCards([
+      ...gameState.communityCards,
+      ...player.holeCards
+    ]);
+
+    // Verifica duplicidades entre todos os jogadores.
+    allCards.push(...player.holeCards);
   }
 
   const uniqueCards = new Set();
@@ -137,7 +170,8 @@ function validateShowdownCards(gameState) {
   for (const card of allCards) {
     if (
       !card ||
-      typeof card !== "object"
+      typeof card !== "object" ||
+      Array.isArray(card)
     ) {
       throw new Error("Carta inválida.");
     }
@@ -168,6 +202,7 @@ function getEligiblePlayers(players) {
 
   return players.filter(player => {
     return (
+      player &&
       player.folded !== true &&
       player.sittingOut !== true
     );
@@ -182,12 +217,15 @@ function getEligiblePlayers(players) {
 function evaluatePlayers(players, communityCards) {
   if (
     !Array.isArray(players) ||
-    !Array.isArray(communityCards)
+    !Array.isArray(communityCards) ||
+    communityCards.length !== 5
   ) {
     throw new Error(
       "Dados insuficientes para avaliar as mãos."
     );
   }
+
+  validateCards(communityCards);
 
   const evaluations = {};
 
@@ -200,11 +238,29 @@ function evaluatePlayers(players, communityCards) {
     }
 
     if (
+      typeof player.uid !== "string" ||
+      !player.uid.trim()
+    ) {
+      throw new Error("Identificação de jogador inválida.");
+    }
+
+    if (
       !Array.isArray(player.holeCards) ||
       player.holeCards.length !== 2
     ) {
       throw new Error(
         `Cartas privadas inválidas para ${player.uid}.`
+      );
+    }
+
+    if (
+      Object.prototype.hasOwnProperty.call(
+        evaluations,
+        player.uid
+      )
+    ) {
+      throw new Error(
+        `Jogador duplicado: ${player.uid}.`
       );
     }
 
@@ -238,7 +294,8 @@ function determineWinners(players, evaluations) {
   if (
     !Array.isArray(players) ||
     !evaluations ||
-    typeof evaluations !== "object"
+    typeof evaluations !== "object" ||
+    Array.isArray(evaluations)
   ) {
     throw new Error(
       "Dados inválidos para identificar vencedores."
@@ -255,6 +312,10 @@ function determineWinners(players, evaluations) {
   let winners = [];
 
   for (const player of players) {
+    if (!player || typeof player.uid !== "string") {
+      throw new Error("Jogador inválido.");
+    }
+
     const evaluation = evaluations[player.uid];
 
     if (!evaluation) {
@@ -263,25 +324,21 @@ function determineWinners(players, evaluations) {
       );
     }
 
-    if (
-      bestScore === null ||
-      compareScores(
-        evaluation.score,
-        bestScore
-      ) > 0
-    ) {
-      bestScore = evaluation.score;
-      winners = [player.uid];
-
-      continue;
+    if (!Array.isArray(evaluation.score)) {
+      throw new Error(
+        `Pontuação inválida para ${player.uid}.`
+      );
     }
 
-    if (
-      compareScores(
-        evaluation.score,
-        bestScore
-      ) === 0
-    ) {
+    const comparison =
+      bestScore === null
+        ? 1
+        : compareScores(evaluation.score, bestScore);
+
+    if (comparison > 0) {
+      bestScore = evaluation.score;
+      winners = [player.uid];
+    } else if (comparison === 0) {
       winners.push(player.uid);
     }
   }
@@ -292,6 +349,8 @@ function determineWinners(players, evaluations) {
 
 /* =========================================================
    06. ORDENAR VENCEDORES PELO ASSENTO
+   Primeiro vencedor: primeiro assento à esquerda
+   do dealer, seguindo o sentido horário.
 ========================================================= */
 
 function orderWinnersBySeat(
@@ -316,17 +375,29 @@ function orderWinnersBySeat(
     throw new Error("Posição do dealer inválida.");
   }
 
+  const winnerSet = new Set(winners);
+
+  if (winnerSet.size !== winners.length) {
+    throw new Error("Existem vencedores duplicados.");
+  }
+
   const winnerPlayers = players.filter(player => {
-    return winners.includes(player.uid);
+    return winnerSet.has(player.uid);
   });
+
+  if (winnerPlayers.length !== winners.length) {
+    throw new Error(
+      "Um ou mais vencedores não pertencem à mesa."
+    );
+  }
 
   return winnerPlayers
     .sort((a, b) => {
       const distanceA =
-        (a.seat - dealerSeat + 6) % 6;
+        ((a.seat - dealerSeat + 6) % 6) || 6;
 
       const distanceB =
-        (b.seat - dealerSeat + 6) % 6;
+        ((b.seat - dealerSeat + 6) % 6) || 6;
 
       return distanceA - distanceB;
     })
@@ -379,8 +450,8 @@ function splitPot(
     payouts[uid] = baseShare;
   }
 
-  // As fichas indivisíveis são distribuídas
-  // em ordem, começando à esquerda do dealer.
+  // Fichas indivisíveis: primeiro vencedor
+  // elegível à esquerda do dealer recebe primeiro.
   for (const uid of orderedWinners) {
     if (remainder <= 0) {
       break;
@@ -404,6 +475,33 @@ function buildSidePots(players) {
     players.length === 0
   ) {
     throw new Error("Lista de jogadores inválida.");
+  }
+
+  const uids = new Set();
+
+  for (const player of players) {
+    if (
+      !player ||
+      typeof player.uid !== "string" ||
+      !player.uid.trim()
+    ) {
+      throw new Error("Jogador inválido.");
+    }
+
+    if (uids.has(player.uid)) {
+      throw new Error("Jogadores duplicados.");
+    }
+
+    uids.add(player.uid);
+
+    if (
+      !Number.isSafeInteger(player.totalContribution) ||
+      player.totalContribution < 0
+    ) {
+      throw new Error(
+        `Contribuição inválida para ${player.uid}.`
+      );
+    }
   }
 
   const contributionLevels = [
@@ -493,13 +591,25 @@ function distributeSidePots(
   const results = [];
 
   for (const pot of pots) {
+    if (
+      !pot ||
+      !Number.isSafeInteger(pot.amount) ||
+      pot.amount < 0 ||
+      !Array.isArray(pot.eligiblePlayers)
+    ) {
+      throw new Error("Pote inválido.");
+    }
+
     const eligiblePlayers = players.filter(player => {
       return pot.eligiblePlayers.includes(player.uid);
     });
 
-    if (eligiblePlayers.length === 0) {
+    if (
+      eligiblePlayers.length === 0 ||
+      eligiblePlayers.length !== pot.eligiblePlayers.length
+    ) {
       throw new Error(
-        "Pote sem jogadores elegíveis."
+        "Pote sem jogadores elegíveis ou com jogadores inválidos."
       );
     }
 
@@ -553,6 +663,10 @@ function calculateTotalPot(players) {
   }
 
   const total = players.reduce((sum, player) => {
+    if (!player) {
+      throw new Error("Jogador inválido.");
+    }
+
     const contribution = player.totalContribution;
 
     if (
