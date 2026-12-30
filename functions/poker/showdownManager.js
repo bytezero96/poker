@@ -3,6 +3,7 @@
    ROYAL FLUSH — SHOWDOWN MANAGER
    Gerenciamento do Showdown
    Texas Hold'em
+   Integrado ao Uncalled Bet Manager
    Executado exclusivamente no servidor
 ========================================================= */
 
@@ -11,6 +12,10 @@ const {
   compareScores,
   validateCards
 } = require("./handEvaluator");
+
+const {
+  processUncalledBet
+} = require("./uncalledBetManager");
 
 
 /* =========================================================
@@ -128,7 +133,6 @@ function validateShowdownCards(gameState) {
     );
   }
 
-  // Valida individualmente as cinco cartas comunitárias.
   validateCards(gameState.communityCards);
 
   const allCards = [
@@ -154,14 +158,11 @@ function validateShowdownCards(gameState) {
       );
     }
 
-    // Valida cartas privadas e comunitárias juntas.
-    // Também identifica duplicidades dentro da mão.
     validateCards([
       ...gameState.communityCards,
       ...player.holeCards
     ]);
 
-    // Verifica duplicidades entre todos os jogadores.
     allCards.push(...player.holeCards);
   }
 
@@ -694,16 +695,60 @@ function calculateTotalPot(players) {
 
 
 /* =========================================================
-   11. RESOLVER SHOWDOWN
+   11. CLONAR ESTADO PARA O SHOWDOWN
+========================================================= */
+
+function cloneShowdownState(gameState) {
+  return {
+    ...gameState,
+
+    players: gameState.players.map(player => ({
+      ...player,
+      holeCards: Array.isArray(player.holeCards)
+        ? [...player.holeCards]
+        : player.holeCards
+    })),
+
+    communityCards: [
+      ...gameState.communityCards
+    ],
+
+    betting: {
+      ...gameState.betting,
+
+      players: Object.fromEntries(
+        Object.entries(gameState.betting.players).map(
+          ([uid, player]) => [
+            uid,
+            { ...player }
+          ]
+        )
+      )
+    }
+  };
+}
+
+
+/* =========================================================
+   12. RESOLVER SHOWDOWN
 ========================================================= */
 
 function resolveShowdown(gameState) {
+  // Valida a estrutura original antes de qualquer operação.
   validateShowdownState(gameState);
 
   validateShowdownCards(gameState);
 
+  // Trabalha em uma cópia para preservar o estado original.
+  const workingState = cloneShowdownState(gameState);
+
+  // Devolve primeiro qualquer aposta não igualada.
+  const uncalledBet = processUncalledBet(workingState);
+
+  // Os jogadores elegíveis são identificados depois
+  // do processamento financeiro.
   const eligiblePlayers = getEligiblePlayers(
-    gameState.players
+    workingState.players
   );
 
   if (eligiblePlayers.length === 0) {
@@ -712,12 +757,14 @@ function resolveShowdown(gameState) {
     );
   }
 
+  // Calcula o pote já descontando a devolução.
   const totalPot = calculateTotalPot(
-    gameState.players
+    workingState.players
   );
 
+  // Constrói os side pots usando as contribuições corrigidas.
   const sidePots = buildSidePots(
-    gameState.players
+    workingState.players
   );
 
   const calculatedPot = sidePots.reduce(
@@ -725,7 +772,10 @@ function resolveShowdown(gameState) {
     0
   );
 
-  if (calculatedPot !== totalPot) {
+  if (
+    !Number.isSafeInteger(calculatedPot) ||
+    calculatedPot !== totalPot
+  ) {
     throw new Error(
       "Distribuição dos potes inconsistente."
     );
@@ -736,15 +786,15 @@ function resolveShowdown(gameState) {
   if (eligiblePlayers.length > 1) {
     evaluations = evaluatePlayers(
       eligiblePlayers,
-      gameState.communityCards
+      workingState.communityCards
     );
   }
 
   const distribution = distributeSidePots(
     sidePots,
-    gameState.players,
+    workingState.players,
     evaluations,
-    gameState.dealerSeat
+    workingState.dealerSeat
   );
 
   const winners = [
@@ -753,6 +803,20 @@ function resolveShowdown(gameState) {
     )
   ];
 
+  // Confirma que todas as fichas do pote foram distribuídas.
+  const distributedTotal = Object.values(
+    distribution.payouts
+  ).reduce((total, amount) => total + amount, 0);
+
+  if (
+    !Number.isSafeInteger(distributedTotal) ||
+    distributedTotal !== totalPot
+  ) {
+    throw new Error(
+      "Valor distribuído diferente do pote total."
+    );
+  }
+
   return {
     type:
       eligiblePlayers.length === 1
@@ -760,6 +824,8 @@ function resolveShowdown(gameState) {
         : "showdown",
 
     totalPot,
+
+    uncalledBet,
 
     winners,
 
@@ -775,7 +841,7 @@ function resolveShowdown(gameState) {
 
 
 /* =========================================================
-   12. EXPORTAÇÕES
+   13. EXPORTAÇÕES
 ========================================================= */
 
 module.exports = {
@@ -794,6 +860,8 @@ module.exports = {
   distributeSidePots,
 
   calculateTotalPot,
+
+  cloneShowdownState,
 
   resolveShowdown
 };
