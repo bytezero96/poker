@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const {
   evaluateBestHand,
   compareScores
-} = require("../poker/handEvaluator");
+} = require("../handEvaluator");
 
 
 function card(rank, suit) {
