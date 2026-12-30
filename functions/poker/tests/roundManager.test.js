@@ -1,3 +1,4 @@
+
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
@@ -91,8 +92,6 @@ function createGame() {
     200
   );
 
-  // A fixture precisa representar um estado após a
-  // configuração dos blinds, como exigido pelo Round Manager.
   gameState.betting.bigBlindAmount = 200;
 
   syncFinancialState(gameState);
@@ -659,7 +658,6 @@ test("Deve preparar corretamente uma nova rodada", () => {
   gameState.betting.players["player-1"].bet = 100;
   gameState.betting.players["player-1"].totalContribution = 200;
 
-  // Mantém o pote consistente com as contribuições.
   gameState.betting.pot = Object.values(
     gameState.betting.players
   ).reduce((total, player) => {
@@ -701,6 +699,9 @@ test("Deve marcar rodada completa quando apenas um jogador pode agir", () => {
   const gameState = createGame();
 
   gameState.betting.players["player-1"].allIn = true;
+  gameState.betting.players["player-1"].chips = 0;
+
+  syncFinancialState(gameState);
 
   const result = prepareNextBettingRound(
     gameState,
@@ -709,6 +710,7 @@ test("Deve marcar rodada completa quando apenas um jogador pode agir", () => {
 
   assert.equal(result.bettingComplete, true);
   assert.equal(result.betting.roundComplete, true);
+  assert.equal(result.currentTurnUid, null);
 });
 
 test("Deve marcar showdown como rodada completa", () => {
@@ -744,6 +746,9 @@ test("Deve rejeitar avanço quando a mão já chegou ao showdown", () => {
   const gameState = createGame();
 
   gameState.street = "showdown";
+  gameState.status = "showdown";
+  gameState.bettingComplete = true;
+  gameState.betting.roundComplete = true;
 
   assert.throws(
     () => advanceStreet(gameState),
@@ -755,6 +760,9 @@ test("Deve rejeitar avanço quando a mão já terminou", () => {
   const gameState = createGame();
 
   gameState.street = "finished";
+  gameState.status = "finished";
+  gameState.bettingComplete = true;
+  gameState.betting.roundComplete = true;
 
   assert.throws(
     () => advanceStreet(gameState),
@@ -765,11 +773,16 @@ test("Deve rejeitar avanço quando a mão já terminou", () => {
 test("Deve rejeitar avanço sem jogadores na mão", () => {
   const gameState = createGame();
 
-  gameState.bettingComplete = true;
-
   gameState.players.forEach(player => {
     player.folded = true;
   });
+
+  Object.values(gameState.betting.players).forEach(player => {
+    player.folded = true;
+  });
+
+  gameState.bettingComplete = true;
+  gameState.betting.roundComplete = true;
 
   assert.throws(
     () => advanceStreet(gameState),
@@ -886,6 +899,9 @@ test("Deve rejeitar resultado inválido", () => {
   const gameState = createGame();
 
   gameState.street = "showdown";
+  gameState.status = "showdown";
+  gameState.bettingComplete = true;
+  gameState.betting.roundComplete = true;
 
   assert.throws(
     () => finishHand(gameState, null),
