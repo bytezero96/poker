@@ -1,3 +1,4 @@
+
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
@@ -12,6 +13,10 @@ function card(rank, suit) {
 }
 
 
+/* =========================================================
+   01. CATEGORIAS DE MÃOS
+========================================================= */
+
 test("Royal Flush deve ser identificado", () => {
   const hand = evaluateBestHand([
     card("10", "hearts"),
@@ -25,6 +30,7 @@ test("Royal Flush deve ser identificado", () => {
 
   assert.equal(hand.category, 9);
   assert.equal(hand.name, "Royal Flush");
+  assert.deepEqual(hand.score, [9, 14]);
 });
 
 
@@ -40,6 +46,7 @@ test("Straight Flush deve ser identificado", () => {
   ]);
 
   assert.equal(hand.category, 8);
+  assert.equal(hand.score[1], 9);
 });
 
 
@@ -55,6 +62,7 @@ test("Quadra deve ser identificada", () => {
   ]);
 
   assert.equal(hand.category, 7);
+  assert.equal(hand.score[1], 13);
 });
 
 
@@ -70,6 +78,7 @@ test("Full House deve ser identificado", () => {
   ]);
 
   assert.equal(hand.category, 6);
+  assert.deepEqual(hand.score, [6, 12, 8]);
 });
 
 
@@ -85,6 +94,7 @@ test("Flush deve ser identificado", () => {
   ]);
 
   assert.equal(hand.category, 5);
+  assert.deepEqual(hand.score, [5, 13, 11, 8, 5, 2]);
 });
 
 
@@ -100,6 +110,7 @@ test("Sequência deve ser identificada", () => {
   ]);
 
   assert.equal(hand.category, 4);
+  assert.deepEqual(hand.score, [4, 9]);
 });
 
 
@@ -115,6 +126,7 @@ test("Trinca deve ser identificada", () => {
   ]);
 
   assert.equal(hand.category, 3);
+  assert.deepEqual(hand.score, [3, 11, 14, 7]);
 });
 
 
@@ -130,6 +142,7 @@ test("Dois pares devem ser identificados", () => {
   ]);
 
   assert.equal(hand.category, 2);
+  assert.deepEqual(hand.score, [2, 10, 5, 14]);
 });
 
 
@@ -145,6 +158,7 @@ test("Um par deve ser identificado", () => {
   ]);
 
   assert.equal(hand.category, 1);
+  assert.deepEqual(hand.score, [1, 14, 13, 9, 7]);
 });
 
 
@@ -160,8 +174,13 @@ test("Carta alta deve ser identificada", () => {
   ]);
 
   assert.equal(hand.category, 0);
+  assert.deepEqual(hand.score, [0, 14, 13, 9, 7, 4]);
 });
 
+
+/* =========================================================
+   02. REGRAS ESPECIAIS
+========================================================= */
 
 test("Sequência A-2-3-4-5 deve ser reconhecida", () => {
   const hand = evaluateBestHand([
@@ -175,9 +194,29 @@ test("Sequência A-2-3-4-5 deve ser reconhecida", () => {
   ]);
 
   assert.equal(hand.category, 4);
-  assert.equal(hand.score[0], 5);
+  assert.deepEqual(hand.score, [4, 5]);
 });
 
+
+test("Straight Flush A-2-3-4-5 deve ter valor 5", () => {
+  const hand = evaluateBestHand([
+    card("A", "spades"),
+    card("2", "spades"),
+    card("3", "spades"),
+    card("4", "spades"),
+    card("5", "spades"),
+    card("K", "hearts"),
+    card("Q", "diamonds")
+  ]);
+
+  assert.equal(hand.category, 8);
+  assert.deepEqual(hand.score, [8, 5]);
+});
+
+
+/* =========================================================
+   03. COMPARAÇÃO DE MÃOS
+========================================================= */
 
 test("Mão mais forte deve vencer comparação", () => {
   const stronger = [8, 9];
@@ -200,4 +239,20 @@ test("Mão mais fraca deve perder comparação", () => {
   const stronger = [1, 14, 13, 12];
 
   assert.equal(compareScores(weaker, stronger), -1);
+});
+
+
+test("Sequência com 9 deve vencer sequência com 8", () => {
+  const stronger = [4, 9];
+  const weaker = [4, 8];
+
+  assert.equal(compareScores(stronger, weaker), 1);
+});
+
+
+test("Sequência A-2-3-4-5 deve perder para 2-3-4-5-6", () => {
+  const wheel = [4, 5];
+  const sixHigh = [4, 6];
+
+  assert.equal(compareScores(wheel, sixHigh), -1);
 });
