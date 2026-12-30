@@ -49,7 +49,19 @@ function createGame(count = 3) {
     handId: "test-hand"
   });
 
-  return createGameState(handState, 100, 200);
+  const gameState = createGameState(
+    handState,
+    100,
+    200
+  );
+
+  /*
+   * Reproduz a configuração nominal do Big Blind
+   * necessária para preparar as rodadas seguintes.
+   */
+  gameState.betting.bigBlindAmount = 200;
+
+  return gameState;
 }
 
 
