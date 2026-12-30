@@ -30,6 +30,7 @@ function validateActionState(gameState) {
   validateGameState(gameState);
 
   if (
+    gameState.status !== "active" ||
     gameState.street === "showdown" ||
     gameState.street === "finished"
   ) {
@@ -45,8 +46,18 @@ function validateActionState(gameState) {
   }
 
   if (
+    gameState.betting.roundComplete ||
+    gameState.bettingComplete
+  ) {
+    throw new Error(
+      "A rodada de apostas já foi concluída."
+    );
+  }
+
+  if (
     gameState.betting.currentTurnUid !== null &&
-    gameState.betting.currentTurnUid !== gameState.currentTurnUid
+    gameState.betting.currentTurnUid !==
+      gameState.currentTurnUid
   ) {
     throw new Error(
       "O turno do jogo está inconsistente com o motor de apostas."
@@ -79,7 +90,9 @@ function validateActingPlayer(gameState, uid) {
     typeof uid !== "string" ||
     uid.trim().length === 0
   ) {
-    throw new Error("Identificador do jogador inválido.");
+    throw new Error(
+      "Identificador do jogador inválido."
+    );
   }
 
   if (uid !== gameState.currentTurnUid) {
@@ -98,12 +111,91 @@ function validateActingPlayer(gameState, uid) {
     );
   }
 
+  if (
+    player.folded ||
+    player.allIn ||
+    player.sittingOut ||
+    player.chips <= 0
+  ) {
+    throw new Error(
+      "O jogador não pode realizar esta ação."
+    );
+  }
+
   return player;
 }
 
 
 /* =========================================================
-   04. EXECUTAR A AÇÃO DO JOGADOR
+   04. VALIDAR PARÂMETROS DA AÇÃO
+========================================================= */
+
+function validateActionParameters(action, amount) {
+  const validActions = [
+    "fold",
+    "check",
+    "call",
+    "raise",
+    "all-in"
+  ];
+
+  if (
+    typeof action !== "string" ||
+    !validActions.includes(action)
+  ) {
+    throw new Error(
+      "Ação de poker inválida."
+    );
+  }
+
+  if (
+    !Number.isSafeInteger(amount) ||
+    amount < 0
+  ) {
+    throw new Error(
+      "Valor da ação inválido."
+    );
+  }
+
+  if (
+    ["fold", "check", "call", "all-in"].includes(action) &&
+    amount !== 0
+  ) {
+    throw new Error(
+      "Esta ação não aceita um valor adicional."
+    );
+  }
+
+  if (
+    action === "raise" &&
+    amount <= 0
+  ) {
+    throw new Error(
+      "O aumento precisa ser maior que zero."
+    );
+  }
+
+  return true;
+}
+
+
+/* =========================================================
+   05. COMMIT DO ESTADO
+========================================================= */
+
+function commitGameState(target, source) {
+  for (const key of Object.keys(target)) {
+    delete target[key];
+  }
+
+  Object.assign(target, source);
+
+  return target;
+}
+
+
+/* =========================================================
+   06. EXECUTAR A AÇÃO DO JOGADOR
 ========================================================= */
 
 function executePlayerAction(
@@ -112,28 +204,44 @@ function executePlayerAction(
   action,
   amount = 0
 ) {
-  /* -----------------------------------------
-     Validar estado e jogador
-  ----------------------------------------- */
+  /*
+   * Validar o estado original antes de criar
+   * a cópia de trabalho.
+   */
 
   validateActionState(gameState);
 
   validateActingPlayer(gameState, uid);
 
+  validateActionParameters(action, amount);
+
+
+  /*
+   * Criar cópia independente.
+   *
+   * Nenhuma alteração financeira será aplicada
+   * ao estado original antes da conclusão
+   * de todas as validações.
+   */
+
+  const workingState = structuredClone(gameState);
+
 
   /* -----------------------------------------
-     Sincronizar o identificador do turno
+     Sincronizar estado de trabalho
   ----------------------------------------- */
 
-  gameState.betting.currentTurnUid = uid;
+  synchronizeGame(workingState);
+
+  workingState.betting.currentTurnUid = uid;
 
 
   /* -----------------------------------------
-     Aplicar ação no motor de apostas
+     Aplicar ação no Betting Engine
   ----------------------------------------- */
 
   const result = applyAction(
-    gameState.betting,
+    workingState.betting,
     uid,
     action,
     amount
@@ -141,10 +249,10 @@ function executePlayerAction(
 
 
   /* -----------------------------------------
-     Atualizar informações financeiras
+     Sincronizar informações financeiras
   ----------------------------------------- */
 
-  synchronizeGame(gameState);
+  synchronizeGame(workingState);
 
 
   /* -----------------------------------------
@@ -152,55 +260,78 @@ function executePlayerAction(
   ----------------------------------------- */
 
   const roundComplete = isBettingRoundComplete(
-    gameState.betting
+    workingState.betting
   );
 
-  gameState.betting.roundComplete = roundComplete;
-  gameState.bettingComplete = roundComplete;
+  workingState.betting.roundComplete =
+    roundComplete;
+
+  workingState.bettingComplete =
+    roundComplete;
 
 
   /* -----------------------------------------
-     Encerrar turno se a rodada terminou
+     Encerrar turno ou avançar jogador
   ----------------------------------------- */
 
   if (roundComplete) {
-    gameState.currentTurnUid = null;
-    gameState.currentTurnSeat = null;
+    workingState.currentTurnUid = null;
 
-    gameState.betting.currentTurnUid = null;
+    workingState.currentTurnSeat = null;
+
+    workingState.betting.currentTurnUid = null;
+
   } else {
+    /*
+     * O jogador que acabou de agir continua
+     * identificado até o Turn Manager encontrar
+     * o próximo jogador pendente.
+     */
 
-    /* -----------------------------------------
-       Encontrar próximo jogador
-    ----------------------------------------- */
+    workingState.betting.currentTurnUid = uid;
 
-    gameState.betting.currentTurnUid = uid;
+    const nextState = advanceTurn(workingState);
 
-    const nextState = advanceTurn(gameState);
-
-    gameState.currentTurnUid =
+    workingState.currentTurnUid =
       nextState.currentTurnUid;
 
-    gameState.currentTurnSeat =
+    workingState.currentTurnSeat =
       nextState.currentTurnSeat;
 
-    gameState.bettingComplete =
+    workingState.bettingComplete =
       nextState.bettingComplete;
 
-    gameState.betting.currentTurnUid =
+    workingState.betting.currentTurnUid =
       nextState.currentTurnUid;
   }
 
 
   /* -----------------------------------------
-     Validar estado final
+     Sincronizar estado final
   ----------------------------------------- */
 
-  validateGameState(gameState);
+  syncFinancialState(workingState);
 
 
   /* -----------------------------------------
-     Retornar resultado da ação
+     Validar estado completo antes do commit
+  ----------------------------------------- */
+
+  validateGameState(workingState);
+
+
+  /* -----------------------------------------
+     Aplicar alterações ao estado original
+  ----------------------------------------- */
+
+  commitGameState(
+    gameState,
+    workingState
+  );
+
+
+  /* -----------------------------------------
+     Retornar resultado
   ----------------------------------------- */
 
   return {
@@ -219,7 +350,7 @@ function executePlayerAction(
 
 
 /* =========================================================
-   05. EXPORTAÇÕES
+   07. EXPORTAÇÕES
 ========================================================= */
 
 module.exports = {
