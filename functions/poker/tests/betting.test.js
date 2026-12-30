@@ -11,7 +11,7 @@ const {
   getPlayersWhoCanAct,
   isBettingRoundComplete,
   validateState
-} = require("../poker/betting");
+} = require("../betting");
 
 
 function createPlayers(overrides = {}) {
