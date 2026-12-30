@@ -1,857 +1,690 @@
 
-const test = require("node:test");
-const assert = require("node:assert/strict");
+/* =========================================================
+   ROYAL FLUSH — SHOWDOWN MANAGER
+   Gerenciamento do Showdown
+   Texas Hold'em
+   Executado exclusivamente no servidor
+========================================================= */
 
 const {
-  validateShowdownState,
-  validateShowdownCards,
-  getEligiblePlayers,
-  evaluatePlayers,
-  determineWinners,
-  orderWinnersBySeat,
-  splitPot,
-  buildSidePots,
-  distributeSidePots,
-  calculateTotalPot,
-  resolveShowdown
-} = require("../showdownManager");
+  evaluateBestHand,
+  compareScores,
+  validateCards
+} = require("./handEvaluator");
 
 
 /* =========================================================
-   01. HELPERS
+   01. VALIDAR ESTADO DO SHOWDOWN
 ========================================================= */
 
-function card(rank, suit) {
-  return { rank, suit };
-}
-
-function player(
-  uid,
-  seat,
-  holeCards,
-  totalContribution,
-  options = {}
-) {
-  return {
-    uid,
-    seat,
-    holeCards,
-    totalContribution,
-    folded: false,
-    sittingOut: false,
-    ...options
-  };
-}
-
-function createGameState(players, communityCards) {
-  return {
-    street: "showdown",
-    status: "showdown",
-    dealerSeat: 0,
-    communityCards,
-    players
-  };
-}
-
-const board = [
-  card("2", "clubs"),
-  card("3", "diamonds"),
-  card("4", "hearts"),
-  card("8", "spades"),
-  card("9", "clubs")
-];
-
-const playerA = player(
-  "A",
-  0,
-  [
-    card("A", "hearts"),
-    card("A", "diamonds")
-  ],
-  100
-);
-
-const playerB = player(
-  "B",
-  1,
-  [
-    card("K", "hearts"),
-    card("K", "diamonds")
-  ],
-  100
-);
-
-const playerC = player(
-  "C",
-  2,
-  [
-    card("Q", "hearts"),
-    card("Q", "diamonds")
-  ],
-  100
-);
-
-
-/* =========================================================
-   02. VALIDAR ESTADO
-========================================================= */
-
-test("Deve aceitar estado válido de showdown", () => {
-  const state = createGameState(
-    [playerA, playerB],
-    board
-  );
-
-  assert.equal(
-    validateShowdownState(state),
-    true
-  );
-});
-
-test("Deve rejeitar estado inexistente", () => {
-  assert.throws(
-    () => validateShowdownState(null),
-    /Estado da partida inválido/
-  );
-});
-
-test("Deve rejeitar estado fora do showdown", () => {
-  const state = createGameState(
-    [playerA, playerB],
-    board
-  );
-
-  state.street = "river";
-
-  assert.throws(
-    () => validateShowdownState(state),
-    /A partida precisa estar no showdown/
-  );
-});
-
-test("Deve rejeitar menos de dois jogadores", () => {
-  const state = createGameState(
-    [playerA],
-    board
-  );
-
-  assert.throws(
-    () => validateShowdownState(state),
-    /Lista de jogadores inválida/
-  );
-});
-
-test("Deve rejeitar mais de seis jogadores", () => {
-  const players = Array.from(
-    { length: 7 },
-    (_, index) => player(
-      `P${index}`,
-      index,
-      [
-        card("A", "hearts"),
-        card("K", "hearts")
-      ],
-      100
-    )
-  );
-
-  const state = createGameState(
-    players,
-    board
-  );
-
-  assert.throws(
-    () => validateShowdownState(state),
-    /Lista de jogadores inválida/
-  );
-});
-
-test("Deve rejeitar quantidade incorreta de cartas comunitárias", () => {
-  const state = createGameState(
-    [playerA, playerB],
-    board.slice(0, 4)
-  );
-
-  assert.throws(
-    () => validateShowdownState(state),
-    /O showdown exige cinco cartas comunitárias/
-  );
-});
-
-test("Deve rejeitar UID duplicado", () => {
-  const duplicate = player(
-    "A",
-    1,
-    playerB.holeCards,
-    100
-  );
-
-  const state = createGameState(
-    [playerA, duplicate],
-    board
-  );
-
-  assert.throws(
-    () => validateShowdownState(state),
-    /jogadores ou assentos duplicados/
-  );
-});
-
-test("Deve rejeitar assentos duplicados", () => {
-  const duplicate = player(
-    "B",
-    0,
-    playerB.holeCards,
-    100
-  );
-
-  const state = createGameState(
-    [playerA, duplicate],
-    board
-  );
-
-  assert.throws(
-    () => validateShowdownState(state),
-    /jogadores ou assentos duplicados/
-  );
-});
-
-test("Deve rejeitar contribuição negativa", () => {
-  const invalid = player(
-    "B",
-    1,
-    playerB.holeCards,
-    -100
-  );
-
-  const state = createGameState(
-    [playerA, invalid],
-    board
-  );
-
-  assert.throws(
-    () => validateShowdownState(state),
-    /Contribuição inválida/
-  );
-});
-
-test("Deve rejeitar cartas privadas inválidas de jogador ativo", () => {
-  const invalid = player(
-    "B",
-    1,
-    [card("A", "hearts")],
-    100
-  );
-
-  const state = createGameState(
-    [playerA, invalid],
-    board
-  );
-
-  assert.throws(
-    () => validateShowdownState(state),
-    /Cartas privadas inválidas/
-  );
-});
-
-
-/* =========================================================
-   03. VALIDAR CARTAS
-========================================================= */
-
-test("Deve aceitar cartas válidas no showdown", () => {
-  const state = createGameState(
-    [playerA, playerB],
-    board
-  );
-
-  assert.equal(
-    validateShowdownCards(state),
-    true
-  );
-});
-
-test("Deve rejeitar cartas duplicadas entre jogadores", () => {
-  const duplicated = player(
-    "B",
-    1,
-    [
-      card("A", "hearts"),
-      card("K", "diamonds")
-    ],
-    100
-  );
-
-  const state = createGameState(
-    [playerA, duplicated],
-    board
-  );
-
-  assert.throws(
-    () => validateShowdownCards(state),
-    /cartas duplicadas/
-  );
-});
-
-test("Deve rejeitar carta inválida no board", () => {
-  const invalidBoard = [
-    card("2", "clubs"),
-    card("3", "diamonds"),
-    card("4", "hearts"),
-    card("8", "spades"),
-    { rank: "X", suit: "clubs" }
-  ];
-
-  const state = createGameState(
-    [playerA, playerB],
-    invalidBoard
-  );
-
-  assert.throws(
-    () => resolveShowdown(state),
-    /Carta inválida/
-  );
-});
-
-
-/* =========================================================
-   04. JOGADORES ELEGÍVEIS
-========================================================= */
-
-test("Deve identificar jogadores elegíveis", () => {
-  const players = [
-    playerA,
-    playerB,
-    player(
-      "C",
-      2,
-      [],
-      100,
-      { folded: true }
-    )
-  ];
-
-  const eligible = getEligiblePlayers(players);
-
-  assert.deepEqual(
-    eligible.map(item => item.uid),
-    ["A", "B"]
-  );
-});
-
-test("Deve excluir jogadores sentados fora", () => {
-  const players = [
-    playerA,
-    player(
-      "B",
-      1,
-      playerB.holeCards,
-      100,
-      { sittingOut: true }
-    )
-  ];
-
-  const eligible = getEligiblePlayers(players);
-
-  assert.deepEqual(
-    eligible.map(item => item.uid),
-    ["A"]
-  );
-});
-
-
-/* =========================================================
-   05. AVALIAÇÃO DAS MÃOS
-========================================================= */
-
-test("Deve avaliar as mãos dos jogadores ativos", () => {
-  const evaluations = evaluatePlayers(
-    [playerA, playerB],
-    board
-  );
-
-  assert.equal(
-    evaluations.A.name,
-    "Um Par"
-  );
-
-  assert.equal(
-    evaluations.B.name,
-    "Um Par"
-  );
-});
-
-test("Deve ignorar jogadores que desistiram", () => {
-  const folded = player(
-    "C",
-    2,
-    [],
-    100,
-    { folded: true }
-  );
-
-  const evaluations = evaluatePlayers(
-    [playerA, folded],
-    board
-  );
-
-  assert.ok(evaluations.A);
-  assert.equal(evaluations.C, undefined);
-});
-
-test("Deve identificar o melhor jogador", () => {
-  const evaluations = evaluatePlayers(
-    [playerA, playerB],
-    board
-  );
-
-  const winners = determineWinners(
-    [playerA, playerB],
-    evaluations
-  );
-
-  assert.deepEqual(winners, ["A"]);
-});
-
-test("Deve identificar empate entre mãos iguais", () => {
-  const royalBoard = [
-    card("10", "spades"),
-    card("J", "spades"),
-    card("Q", "spades"),
-    card("K", "spades"),
-    card("A", "spades")
-  ];
-
-  const players = [
-    player(
-      "A",
-      0,
-      [
-        card("2", "clubs"),
-        card("3", "clubs")
-      ],
-      100
-    ),
-    player(
-      "B",
-      1,
-      [
-        card("4", "clubs"),
-        card("5", "clubs")
-      ],
-      100
-    )
-  ];
-
-  const evaluations = evaluatePlayers(
-    players,
-    royalBoard
-  );
-
-  const winners = determineWinners(
-    players,
-    evaluations
-  );
-
-  assert.deepEqual(
-    winners.sort(),
-    ["A", "B"]
-  );
-});
-
-
-/* =========================================================
-   06. ORDEM DOS VENCEDORES
-========================================================= */
-
-test("Deve ordenar vencedores em sentido horário após o dealer", () => {
-  const players = [
-    playerA,
-    playerB,
-    playerC
-  ];
-
-  const ordered = orderWinnersBySeat(
-    ["A", "B", "C"],
-    players,
-    1
-  );
-
-  assert.deepEqual(
-    ordered,
-    ["C", "A", "B"]
-  );
-});
-
-
-/* =========================================================
-   07. DIVISÃO DO POTE
-========================================================= */
-
-test("Deve dividir pote igualmente", () => {
-  const payouts = splitPot(
-    1000,
-    ["A", "B"],
-    [playerA, playerB],
-    0
-  );
-
-  assert.deepEqual(payouts, {
-    A: 500,
-    B: 500
-  });
-});
-
-test("Deve distribuir ficha indivisível", () => {
-  const payouts = splitPot(
-    101,
-    ["A", "B"],
-    [playerA, playerB],
-    0
-  );
-
-  assert.deepEqual(payouts, {
-    A: 51,
-    B: 50
-  });
-});
-
-test("Deve rejeitar pote negativo", () => {
-  assert.throws(
-    () => splitPot(
-      -100,
-      ["A"],
-      [playerA],
-      0
-    ),
-    /Valor do pote inválido/
-  );
-});
-
-test("Deve rejeitar divisão sem vencedores", () => {
-  assert.throws(
-    () => splitPot(
-      100,
-      [],
-      [playerA],
-      0
-    ),
-    /Não existem vencedores/
-  );
-});
-
-
-/* =========================================================
-   08. CONSTRUÇÃO DOS POTES PARALELOS
-========================================================= */
-
-test("Deve construir pote único com contribuições iguais", () => {
-  const pots = buildSidePots([
-    playerA,
-    playerB,
-    playerC
-  ]);
-
-  assert.equal(pots.length, 1);
-  assert.equal(pots[0].amount, 300);
-});
-
-test("Deve construir pote principal e side pot", () => {
-  const players = [
-    player("A", 0, [], 100),
-    player("B", 1, [], 200),
-    player("C", 2, [], 200)
-  ];
-
-  const pots = buildSidePots(players);
-
-  assert.equal(pots.length, 2);
-
-  assert.equal(pots[0].amount, 300);
-  assert.equal(pots[1].amount, 200);
-});
-
-test("Deve excluir jogador desistente da elegibilidade do pote", () => {
-  const players = [
-    player("A", 0, [], 100),
-    player(
-      "B",
-      1,
-      [],
-      200,
-      { folded: true }
-    ),
-    player("C", 2, [], 200)
-  ];
-
-  const pots = buildSidePots(players);
-
-  assert.deepEqual(
-    pots[0].eligiblePlayers,
-    ["A", "C"]
-  );
-
-  assert.deepEqual(
-    pots[1].eligiblePlayers,
-    ["C"]
-  );
-});
-
-test("Deve rejeitar lista vazia de jogadores", () => {
-  assert.throws(
-    () => buildSidePots([]),
-    /Lista de jogadores inválida/
-  );
-});
-
-
-/* =========================================================
-   09. DISTRIBUIÇÃO DOS POTES
-========================================================= */
-
-test("Deve distribuir pote para o vencedor", () => {
-  const players = [
-    playerA,
-    playerB
-  ];
-
-  const evaluations = evaluatePlayers(
-    players,
-    board
-  );
-
-  const pots = [
-    {
-      index: 0,
-      amount: 200,
-      eligiblePlayers: ["A", "B"]
+function validateShowdownState(gameState) {
+  if (
+    !gameState ||
+    typeof gameState !== "object" ||
+    Array.isArray(gameState)
+  ) {
+    throw new Error("Estado da partida inválido.");
+  }
+
+  if (gameState.street !== "showdown") {
+    throw new Error(
+      "A partida precisa estar no showdown."
+    );
+  }
+
+  if (
+    !Array.isArray(gameState.players) ||
+    gameState.players.length < 2 ||
+    gameState.players.length > 6
+  ) {
+    throw new Error("Lista de jogadores inválida.");
+  }
+
+  if (!Array.isArray(gameState.communityCards)) {
+    throw new Error("Cartas comunitárias inválidas.");
+  }
+
+  if (gameState.communityCards.length !== 5) {
+    throw new Error(
+      "O showdown exige cinco cartas comunitárias."
+    );
+  }
+
+  const uids = new Set();
+  const seats = new Set();
+
+  for (const player of gameState.players) {
+    if (
+      !player ||
+      typeof player.uid !== "string" ||
+      !player.uid.trim() ||
+      !Number.isInteger(player.seat) ||
+      player.seat < 0 ||
+      player.seat > 5
+    ) {
+      throw new Error("Dados de jogador inválidos.");
     }
-  ];
 
-  const result = distributeSidePots(
-    pots,
-    players,
-    evaluations,
-    0
-  );
+    if (
+      uids.has(player.uid) ||
+      seats.has(player.seat)
+    ) {
+      throw new Error(
+        "Existem jogadores ou assentos duplicados."
+      );
+    }
 
-  assert.equal(result.payouts.A, 200);
-  assert.equal(result.payouts.B, 0);
-});
+    uids.add(player.uid);
+    seats.add(player.seat);
 
-test("Deve distribuir pote paralelo entre seus elegíveis", () => {
-  const players = [
-    playerA,
-    playerB,
-    playerC
-  ];
+    if (
+      !Number.isSafeInteger(player.totalContribution) ||
+      player.totalContribution < 0
+    ) {
+      throw new Error(
+        `Contribuição inválida para ${player.uid}.`
+      );
+    }
 
-  const evaluations = evaluatePlayers(
-    players,
-    board
-  );
+    if (
+      !Array.isArray(player.holeCards) ||
+      player.holeCards.length !== 2
+    ) {
+      if (player.folded !== true) {
+        throw new Error(
+          `Cartas privadas inválidas para ${player.uid}.`
+        );
+      }
+    }
+  }
 
-  const pots = buildSidePots([
-    playerA,
-    player(
-      "B",
-      1,
-      playerB.holeCards,
-      200
-    ),
-    player(
-      "C",
-      2,
-      playerC.holeCards,
-      200
-    )
-  ]);
-
-  const expandedPlayers = [
-    playerA,
-    player(
-      "B",
-      1,
-      playerB.holeCards,
-      200
-    ),
-    player(
-      "C",
-      2,
-      playerC.holeCards,
-      200
-    )
-  ];
-
-  const result = distributeSidePots(
-    pots,
-    expandedPlayers,
-    evaluations,
-    0
-  );
-
-  assert.equal(result.payouts.A, 300);
-  assert.equal(result.payouts.B, 200);
-  assert.equal(result.payouts.C, 0);
-});
+  return true;
+}
 
 
 /* =========================================================
-   10. CÁLCULO DO POTE TOTAL
+   02. VALIDAR CARTAS DA PARTIDA
 ========================================================= */
 
-test("Deve calcular contribuições totais", () => {
-  const total = calculateTotalPot([
-    playerA,
-    playerB,
-    playerC
-  ]);
+function validateShowdownCards(gameState) {
+  const allCards = [
+    ...gameState.communityCards
+  ];
 
-  assert.equal(total, 300);
-});
+  for (const player of gameState.players) {
+    if (
+      player.folded === true ||
+      player.sittingOut === true
+    ) {
+      continue;
+    }
 
-test("Deve rejeitar contribuição inválida", () => {
-  const invalid = player(
-    "B",
-    1,
-    [],
-    -50
+    allCards.push(...player.holeCards);
+  }
+
+  if (
+    allCards.length < 7 ||
+    allCards.length > 17
+  ) {
+    throw new Error(
+      "Quantidade de cartas inválida no showdown."
+    );
+  }
+
+  const uniqueCards = new Set();
+
+  for (const card of allCards) {
+    if (
+      !card ||
+      typeof card !== "object"
+    ) {
+      throw new Error("Carta inválida.");
+    }
+
+    const key = `${card.rank}_${card.suit}`;
+
+    if (uniqueCards.has(key)) {
+      throw new Error(
+        "O baralho contém cartas duplicadas."
+      );
+    }
+
+    uniqueCards.add(key);
+  }
+
+  return true;
+}
+
+
+/* =========================================================
+   03. IDENTIFICAR JOGADORES ELEGÍVEIS
+========================================================= */
+
+function getEligiblePlayers(players) {
+  if (!Array.isArray(players)) {
+    throw new Error("Lista de jogadores inválida.");
+  }
+
+  return players.filter(player => {
+    return (
+      player.folded !== true &&
+      player.sittingOut !== true
+    );
+  });
+}
+
+
+/* =========================================================
+   04. AVALIAR MÃOS DOS JOGADORES
+========================================================= */
+
+function evaluatePlayers(players, communityCards) {
+  if (
+    !Array.isArray(players) ||
+    !Array.isArray(communityCards)
+  ) {
+    throw new Error(
+      "Dados insuficientes para avaliar as mãos."
+    );
+  }
+
+  const evaluations = {};
+
+  for (const player of players) {
+    if (
+      player.folded === true ||
+      player.sittingOut === true
+    ) {
+      continue;
+    }
+
+    if (
+      !Array.isArray(player.holeCards) ||
+      player.holeCards.length !== 2
+    ) {
+      throw new Error(
+        `Cartas privadas inválidas para ${player.uid}.`
+      );
+    }
+
+    const cards = [
+      ...player.holeCards,
+      ...communityCards
+    ];
+
+    validateCards(cards);
+
+    const evaluation = evaluateBestHand(cards);
+
+    evaluations[player.uid] = {
+      uid: player.uid,
+      category: evaluation.category,
+      name: evaluation.name,
+      score: [...evaluation.score],
+      bestCards: [...evaluation.bestCards]
+    };
+  }
+
+  return evaluations;
+}
+
+
+/* =========================================================
+   05. IDENTIFICAR VENCEDORES
+========================================================= */
+
+function determineWinners(players, evaluations) {
+  if (
+    !Array.isArray(players) ||
+    !evaluations ||
+    typeof evaluations !== "object"
+  ) {
+    throw new Error(
+      "Dados inválidos para identificar vencedores."
+    );
+  }
+
+  if (players.length === 0) {
+    throw new Error(
+      "Nenhum jogador permanece na mão."
+    );
+  }
+
+  let bestScore = null;
+  let winners = [];
+
+  for (const player of players) {
+    const evaluation = evaluations[player.uid];
+
+    if (!evaluation) {
+      throw new Error(
+        `Avaliação ausente para ${player.uid}.`
+      );
+    }
+
+    const comparison = bestScore === null
+      ? 1
+      : compareScores(
+          evaluation.score,
+          bestScore
+        );
+
+    if (comparison > 0) {
+      bestScore = evaluation.score;
+      winners = [player.uid];
+
+      continue;
+    }
+
+    if (comparison === 0) {
+      winners.push(player.uid);
+    }
+  }
+
+  return winners;
+}
+
+
+/* =========================================================
+   06. ORDENAR VENCEDORES PELO ASSENTO
+   Primeiro vencedor: à esquerda do dealer
+========================================================= */
+
+function orderWinnersBySeat(
+  winners,
+  players,
+  dealerSeat
+) {
+  if (
+    !Array.isArray(winners) ||
+    !Array.isArray(players)
+  ) {
+    throw new Error(
+      "Dados inválidos para ordenar vencedores."
+    );
+  }
+
+  if (
+    !Number.isInteger(dealerSeat) ||
+    dealerSeat < 0 ||
+    dealerSeat > 5
+  ) {
+    throw new Error("Posição do dealer inválida.");
+  }
+
+  const winnerPlayers = players.filter(player => {
+    return winners.includes(player.uid);
+  });
+
+  return winnerPlayers
+    .sort((a, b) => {
+      const distanceA =
+        ((a.seat - dealerSeat + 6) % 6) || 6;
+
+      const distanceB =
+        ((b.seat - dealerSeat + 6) % 6) || 6;
+
+      return distanceA - distanceB;
+    })
+    .map(player => player.uid);
+}
+
+
+/* =========================================================
+   07. DIVIDIR VALOR ENTRE VENCEDORES
+========================================================= */
+
+function splitPot(
+  amount,
+  winners,
+  players,
+  dealerSeat
+) {
+  if (
+    !Number.isSafeInteger(amount) ||
+    amount < 0
+  ) {
+    throw new Error("Valor do pote inválido.");
+  }
+
+  if (
+    !Array.isArray(winners) ||
+    winners.length === 0
+  ) {
+    throw new Error(
+      "Não existem vencedores para dividir o pote."
+    );
+  }
+
+  const orderedWinners = orderWinnersBySeat(
+    winners,
+    players,
+    dealerSeat
   );
 
-  assert.throws(
-    () => calculateTotalPot([invalid]),
-    /Contribuição inválida/
+  if (orderedWinners.length !== winners.length) {
+    throw new Error(
+      "Existem vencedores que não pertencem à lista de jogadores."
+    );
+  }
+
+  const baseShare = Math.floor(
+    amount / orderedWinners.length
   );
-});
+
+  let remainder =
+    amount % orderedWinners.length;
+
+  const payouts = {};
+
+  for (const uid of orderedWinners) {
+    payouts[uid] = baseShare;
+  }
+
+  // Fichas indivisíveis são distribuídas
+  // começando pelo primeiro vencedor à esquerda do dealer.
+
+  for (const uid of orderedWinners) {
+    if (remainder <= 0) {
+      break;
+    }
+
+    payouts[uid] += 1;
+    remainder--;
+  }
+
+  return payouts;
+}
+
+
+/* =========================================================
+   08. CONSTRUIR POTES E POTES PARALELOS
+========================================================= */
+
+function buildSidePots(players) {
+  if (
+    !Array.isArray(players) ||
+    players.length === 0
+  ) {
+    throw new Error("Lista de jogadores inválida.");
+  }
+
+  const contributionLevels = [
+    ...new Set(
+      players
+        .map(player => player.totalContribution)
+        .filter(amount => amount > 0)
+    )
+  ].sort((a, b) => a - b);
+
+  const pots = [];
+  let previousLevel = 0;
+
+  for (const level of contributionLevels) {
+    const contributors = players.filter(player => {
+      return player.totalContribution >= level;
+    });
+
+    const eligiblePlayers = contributors.filter(player => {
+      return (
+        player.folded !== true &&
+        player.sittingOut !== true
+      );
+    });
+
+    const contributionPerPlayer =
+      level - previousLevel;
+
+    const amount =
+      contributionPerPlayer * contributors.length;
+
+    if (!Number.isSafeInteger(amount)) {
+      throw new Error(
+        "Valor do pote excede o limite seguro."
+      );
+    }
+
+    if (amount > 0) {
+      if (eligiblePlayers.length === 0) {
+        throw new Error(
+          "Pote sem jogadores elegíveis."
+        );
+      }
+
+      pots.push({
+        index: pots.length,
+        amount,
+        contributionLevel: level,
+        eligiblePlayers: eligiblePlayers.map(
+          player => player.uid
+        )
+      });
+    }
+
+    previousLevel = level;
+  }
+
+  return pots;
+}
+
+
+/* =========================================================
+   09. CALCULAR DISTRIBUIÇÃO DOS POTES
+========================================================= */
+
+function distributeSidePots(
+  pots,
+  players,
+  evaluations,
+  dealerSeat
+) {
+  if (
+    !Array.isArray(pots) ||
+    !Array.isArray(players)
+  ) {
+    throw new Error(
+      "Dados inválidos para distribuição dos potes."
+    );
+  }
+
+  const payouts = {};
+
+  for (const player of players) {
+    payouts[player.uid] = 0;
+  }
+
+  const results = [];
+
+  for (const pot of pots) {
+    const eligiblePlayers = players.filter(player => {
+      return pot.eligiblePlayers.includes(player.uid);
+    });
+
+    if (eligiblePlayers.length === 0) {
+      throw new Error(
+        "Pote sem jogadores elegíveis."
+      );
+    }
+
+    let winners;
+
+    if (eligiblePlayers.length === 1) {
+      winners = [eligiblePlayers[0].uid];
+    } else {
+      winners = determineWinners(
+        eligiblePlayers,
+        evaluations
+      );
+    }
+
+    const potPayouts = splitPot(
+      pot.amount,
+      winners,
+      eligiblePlayers,
+      dealerSeat
+    );
+
+    for (const [uid, amount] of Object.entries(
+      potPayouts
+    )) {
+      payouts[uid] += amount;
+    }
+
+    results.push({
+      index: pot.index,
+      amount: pot.amount,
+      eligiblePlayers: [...pot.eligiblePlayers],
+      winners,
+      payouts: potPayouts
+    });
+  }
+
+  return {
+    pots: results,
+    payouts
+  };
+}
+
+
+/* =========================================================
+   10. CALCULAR VALOR TOTAL DO POTE
+========================================================= */
+
+function calculateTotalPot(players) {
+  if (!Array.isArray(players)) {
+    throw new Error("Lista de jogadores inválida.");
+  }
+
+  const total = players.reduce((sum, player) => {
+    const contribution = player.totalContribution;
+
+    if (
+      !Number.isSafeInteger(contribution) ||
+      contribution < 0
+    ) {
+      throw new Error(
+        `Contribuição inválida para ${player.uid}.`
+      );
+    }
+
+    const nextTotal = sum + contribution;
+
+    if (!Number.isSafeInteger(nextTotal)) {
+      throw new Error(
+        "Valor total do pote excede o limite seguro."
+      );
+    }
+
+    return nextTotal;
+  }, 0);
+
+  return total;
+}
 
 
 /* =========================================================
    11. RESOLVER SHOWDOWN
 ========================================================= */
 
-test("Deve resolver showdown com vencedor único", () => {
-  const state = createGameState(
-    [playerA, playerB],
-    board
+function resolveShowdown(gameState) {
+  validateShowdownState(gameState);
+
+  validateShowdownCards(gameState);
+
+  const eligiblePlayers = getEligiblePlayers(
+    gameState.players
   );
 
-  const result = resolveShowdown(state);
+  if (eligiblePlayers.length === 0) {
+    throw new Error(
+      "Nenhum jogador permanece na mão."
+    );
+  }
 
-  assert.equal(result.type, "showdown");
-  assert.equal(result.totalPot, 200);
-
-  assert.deepEqual(
-    result.winners,
-    ["A"]
+  const totalPot = calculateTotalPot(
+    gameState.players
   );
 
-  assert.equal(
-    result.payouts.A,
-    200
+  const sidePots = buildSidePots(
+    gameState.players
   );
 
-  assert.equal(
-    result.payouts.B,
+  const calculatedPot = sidePots.reduce(
+    (total, pot) => total + pot.amount,
     0
   );
 
-  assert.equal(
-    result.payoutPending,
-    true
+  if (calculatedPot !== totalPot) {
+    throw new Error(
+      "Distribuição dos potes inconsistente."
+    );
+  }
+
+  let evaluations = {};
+
+  if (eligiblePlayers.length > 1) {
+    evaluations = evaluatePlayers(
+      eligiblePlayers,
+      gameState.communityCards
+    );
+  }
+
+  const distribution = distributeSidePots(
+    sidePots,
+    gameState.players,
+    evaluations,
+    gameState.dealerSeat
   );
-});
 
-test("Deve resolver showdown com empate", () => {
-  const royalBoard = [
-    card("10", "spades"),
-    card("J", "spades"),
-    card("Q", "spades"),
-    card("K", "spades"),
-    card("A", "spades")
-  ];
-
-  const players = [
-    player(
-      "A",
-      0,
-      [
-        card("2", "clubs"),
-        card("3", "clubs")
-      ],
-      100
-    ),
-    player(
-      "B",
-      1,
-      [
-        card("4", "clubs"),
-        card("5", "clubs")
-      ],
-      100
+  const winners = [
+    ...new Set(
+      distribution.pots.flatMap(
+        pot => pot.winners
+      )
     )
   ];
 
-  const state = createGameState(
-    players,
-    royalBoard
-  );
+  return {
+    type:
+      eligiblePlayers.length === 1
+        ? "uncontested"
+        : "showdown",
 
-  const result = resolveShowdown(state);
+    totalPot,
 
-  assert.deepEqual(
-    result.winners.sort(),
-    ["A", "B"]
-  );
+    winners,
 
-  assert.equal(result.payouts.A, 100);
-  assert.equal(result.payouts.B, 100);
-});
+    evaluations,
 
-test("Deve resolver mão quando resta apenas um jogador ativo", () => {
-  const players = [
-    player(
-      "A",
-      0,
-      [
-        card("A", "hearts"),
-        card("A", "diamonds")
-      ],
-      100
-    ),
-    player(
-      "B",
-      1,
-      [],
-      100,
-      { folded: true }
-    )
-  ];
+    pots: distribution.pots,
 
-  const state = createGameState(
-    players,
-    board
-  );
+    payouts: distribution.payouts,
 
-  const result = resolveShowdown(state);
+    payoutPending: true
+  };
+}
 
-  assert.equal(result.type, "uncontested");
-  assert.deepEqual(result.winners, ["A"]);
-  assert.equal(result.payouts.A, 200);
-  assert.equal(result.payouts.B, 0);
-});
 
-test("Deve manter estado original sem alterações", () => {
-  const state = createGameState(
-    [playerA, playerB],
-    board
-  );
+/* =========================================================
+   12. EXPORTAÇÕES
+========================================================= */
 
-  const original = JSON.stringify(state);
+module.exports = {
+  validateShowdownState,
+  validateShowdownCards,
 
-  resolveShowdown(state);
+  getEligiblePlayers,
 
-  assert.equal(
-    JSON.stringify(state),
-    original
-  );
-});
+  evaluatePlayers,
+  determineWinners,
+
+  orderWinnersBySeat,
+  splitPot,
+
+  buildSidePots,
+  distributeSidePots,
+
+  calculateTotalPot,
+
+  resolveShowdown
+};
