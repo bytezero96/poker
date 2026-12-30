@@ -147,7 +147,7 @@ test("Não deve aceitar turnos inconsistentes entre os motores", () => {
 
   assert.throws(
     () => validateActionState(gameState),
-    /turno do jogo está inconsistente/
+    /O jogador do turno diverge entre Game State e Betting Engine/
   );
 });
 
