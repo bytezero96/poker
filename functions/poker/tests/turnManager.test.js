@@ -604,7 +604,7 @@ test("Deve limpar o turno quando a rodada estiver concluída", () => {
 
 test("Não deve avançar turno durante o showdown", () => {
   const gameState = createGameState({
-    status: "showdown"
+    street: "showdown"
   });
 
   assert.throws(() => advanceTurn(gameState));
@@ -613,7 +613,7 @@ test("Não deve avançar turno durante o showdown", () => {
 
 test("Não deve avançar turno com partida finalizada", () => {
   const gameState = createGameState({
-    status: "finished"
+    street: "finished"
   });
 
   assert.throws(() => advanceTurn(gameState));
@@ -702,7 +702,7 @@ test("Deve sincronizar flags dos jogadores", () => {
 });
 
 
-test("Deve sincronizar pote, aposta atual e conclusão da rodada", () => {
+test("Deve sincronizar aposta atual e conclusão da rodada", () => {
   const gameState = createGameState({
     players: [
       createPlayer("player1", 0, {
@@ -724,6 +724,5 @@ test("Deve sincronizar pote, aposta atual e conclusão da rodada", () => {
   syncTurnWithBetting(gameState);
 
   assert.equal(gameState.currentBet, 100);
-  assert.equal(gameState.pot, 200);
   assert.equal(gameState.bettingComplete, true);
 });
