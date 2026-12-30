@@ -50,17 +50,44 @@ function player(
 }
 
 function createGameState(players, communityCards) {
+  const pot = players.reduce(
+    (total, current) =>
+      total + current.totalContribution,
+    0
+  );
+
+  const bettingPlayers = Object.fromEntries(
+    players.map(current => [
+      current.uid,
+      {
+        uid: current.uid,
+        chips: current.chips,
+        bet: 0,
+        totalContribution: current.totalContribution,
+        folded: current.folded,
+        allIn: current.allIn,
+        sittingOut: current.sittingOut,
+        acted: false,
+        canRaise: !current.allIn
+      }
+    ])
+  );
+
   return {
     status: "showdown",
     street: "showdown",
     dealerSeat: 0,
     communityCards,
     players,
-    pot: players.reduce(
-      (total, current) =>
-        total + current.totalContribution,
-      0
-    )
+    pot,
+
+    betting: {
+      players: bettingPlayers,
+      pot,
+      currentBet: 0,
+      roundComplete: true,
+      currentTurnUid: null
+    }
   };
 }
 
