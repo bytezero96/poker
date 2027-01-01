@@ -1036,7 +1036,7 @@ test("Deve resolver showdown com jogador único elegível", () => {
   assert.equal(result.payouts.B, 0);
 });
 
-test("Deve resolver showdown com side pot", () => {
+test("Deve resolver showdown com side pot e devolver aposta não igualada", () => {
   const players = [
     player("A", 0, [
       card("A", "clubs"),
@@ -1069,9 +1069,22 @@ test("Deve resolver showdown com side pot", () => {
     result.payouts
   ).reduce((total, amount) => total + amount, 0);
 
-  assert.equal(result.totalPot, 600);
-  assert.equal(totalPaid, 600);
-  assert.equal(result.pots.length, 3);
+  // C contribuiu com 300, mas o segundo maior
+  // investimento foi de 200. Portanto, 100
+  // fichas precisam ser devolvidas a C.
+  assert.equal(result.uncalledBet.amount, 100);
+  assert.equal(result.uncalledBet.uid, "C");
+
+  // O pote original era 600. Após a devolução,
+  // o pote efetivo para distribuição é 500.
+  assert.equal(result.totalPot, 500);
+  assert.equal(totalPaid, 500);
+
+  // Após a devolução, restam dois níveis:
+  // 100 e 200, formando dois potes.
+  assert.equal(result.pots.length, 2);
+
+  assert.equal(result.payoutPending, true);
 });
 
 test("Não deve modificar o estado original ao resolver showdown", () => {
