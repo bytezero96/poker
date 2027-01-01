@@ -1,4 +1,3 @@
-
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
@@ -309,6 +308,9 @@ test(
     gameState.status = "finished";
     gameState.street = "finished";
 
+    gameState.bringIn = 0;
+    gameState.betting.bringIn = 0;
+
     assert.throws(
       () => {
         performAction(
@@ -495,6 +497,9 @@ test(
 
     gameState.status = "finished";
     gameState.street = "finished";
+
+    gameState.bringIn = 0;
+    gameState.betting.bringIn = 0;
 
     assert.equal(
       isHandFinished(gameState),
