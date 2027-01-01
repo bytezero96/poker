@@ -37,6 +37,25 @@ function createPlayers() {
   ];
 }
 
+function createRoyalFlushPlayers() {
+  return [
+    {
+      uid: "player1",
+      holeCards: [
+        { rank: "2", suit: "clubs" },
+        { rank: "3", suit: "diamonds" }
+      ]
+    },
+    {
+      uid: "player2",
+      holeCards: [
+        { rank: "4", suit: "spades" },
+        { rank: "5", suit: "clubs" }
+      ]
+    }
+  ];
+}
+
 function createRiverCards() {
   return [
     { rank: "2", suit: "clubs" },
@@ -249,7 +268,7 @@ test(
 
     assert.equal(
       remaining.length,
-      47
+      43
     );
 
     const keys = remaining.map(
@@ -393,7 +412,7 @@ test(
 test(
   "Deve identificar empate entre jogadores",
   () => {
-    const players = createPlayers();
+    const players = createRoyalFlushPlayers();
 
     const evaluations = evaluatePlayers(
       players,
@@ -558,7 +577,7 @@ test(
   "Deve calcular empate exato no river",
   () => {
     const result = calculateHandEquity({
-      players: createPlayers(),
+      players: createRoyalFlushPlayers(),
       communityCards: createRoyalFlushBoard()
     });
 
@@ -711,7 +730,7 @@ test(
   "Deve manter a soma das equities em 100%",
   () => {
     const result = calculateHandEquity({
-      players: createPlayers(),
+      players: createRoyalFlushPlayers(),
 
       communityCards: createRoyalFlushBoard()
     });
