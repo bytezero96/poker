@@ -122,9 +122,7 @@ function validateSettlementResult(result) {
     throw new Error("Distribuição dos pagamentos inválida.");
   }
 
-  if (
-    !Array.isArray(result.pots)
-  ) {
+  if (!Array.isArray(result.pots)) {
     throw new Error("Lista de potes inválida.");
   }
 
@@ -149,6 +147,37 @@ function validatePayoutDistribution(gameState, result) {
   const playerIds = new Set(
     gameState.players.map(player => player.uid)
   );
+
+  const payoutIds = Object.keys(result.payouts);
+
+  /*
+   * A distribuição precisa conter exatamente
+   * uma entrada para cada jogador da mesa.
+   */
+
+  if (payoutIds.length !== gameState.players.length) {
+    throw new Error(
+      "Quantidade de pagamentos não corresponde à quantidade de jogadores."
+    );
+  }
+
+  /*
+   * Nenhum jogador pode ficar sem uma entrada
+   * explícita na distribuição, mesmo que receba zero.
+   */
+
+  for (const player of gameState.players) {
+    if (
+      !Object.prototype.hasOwnProperty.call(
+        result.payouts,
+        player.uid
+      )
+    ) {
+      throw new Error(
+        `Pagamento não definido para o jogador ${player.uid}.`
+      );
+    }
+  }
 
   let distributedTotal = 0;
 
@@ -421,6 +450,7 @@ function applySettlement(gameState, result) {
        * Sincronização do Game State é realizada
        * automaticamente por applyFinancialChanges.
        */
+
       gameState.currentTurnUid = null;
       gameState.currentTurnSeat = null;
     }
