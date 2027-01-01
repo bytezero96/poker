@@ -525,8 +525,9 @@ test("Deve dividir o pote entre dois vencedores", () => {
 
 test("Deve aceitar distribuição com ficha indivisível", () => {
   const state = createState([
-    player("A", 0, 949, 51),
-    player("B", 1, 950, 50)
+    player("A", 0, 966, 34),
+    player("B", 1, 966, 34),
+    player("C", 2, 967, 33)
   ]);
 
   const result = createResult({
@@ -534,14 +535,19 @@ test("Deve aceitar distribuição com ficha indivisível", () => {
     winners: ["A", "B"],
     payouts: {
       A: 51,
-      B: 50
+      B: 50,
+      C: 0
     }
   });
 
   settleShowdown(state, result);
 
-  assert.equal(state.players[0].chips, 1000);
-  assert.equal(state.players[1].chips, 1000);
+  assert.equal(state.players[0].chips, 1017);
+  assert.equal(state.players[1].chips, 1016);
+  assert.equal(state.players[2].chips, 967);
+
+  assert.equal(state.pot, 0);
+  assert.equal(state.betting.pot, 0);
 });
 
 
